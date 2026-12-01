@@ -1,0 +1,2436 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROTÓTIPO-01 // NÚCLEO DE OBSERVAÇÃO</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --eye-color: #10b981;
+      --eye-glow: rgba(16, 185, 129, 0.65);
+      --terminal-border: rgba(16, 185, 129, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #030504;
+      color: #d1fae5;
+      font-family: 'Share Tech Mono', 'Inter', monospace;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    #matrixCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.48;
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.32) 50%
+      );
+      background-size: 100% 4px;
+    }
+
+    .crt-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 41;
+      background: radial-gradient(circle at center, transparent 58%, rgba(0, 0, 0, 0.85) 100%);
+    }
+
+    #glitchLayer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(239, 68, 68, 0.14) 0px,
+        rgba(16, 185, 129, 0.18) 2px,
+        transparent 3px,
+        transparent 8px
+      );
+      mix-blend-mode: screen;
+    }
+
+    body.system-glitch #appRoot {
+      animation: screenGlitch 0.28s steps(2, end);
+    }
+
+    body.system-glitch #glitchLayer {
+      opacity: 1;
+      animation: staticFlash 0.28s steps(3, end);
+    }
+
+    body.severe-glitch #appRoot {
+      animation: severeGlitch 0.18s steps(2, end) infinite;
+    }
+
+    body.severe-glitch #glitchLayer {
+      opacity: 0.85;
+      animation: staticFlash 0.16s steps(3, end) infinite;
+    }
+
+    @keyframes screenGlitch {
+      0% { transform: translate(0, 0) skew(0deg); }
+      25% { transform: translate(-5px, 2px) skew(-1.5deg); }
+      55% { transform: translate(6px, -2px) skew(2deg); }
+      80% { transform: translate(-3px, -1px) skew(-1deg); }
+      100% { transform: translate(0, 0) skew(0deg); }
+    }
+
+    @keyframes severeGlitch {
+      0% { transform: translate(0, 0) skew(0deg); }
+      25% { transform: translate(-8px, 3px) skew(-3deg); }
+      50% { transform: translate(8px, -3px) skew(3deg); }
+      75% { transform: translate(-6px, -2px) skew(-2deg); }
+      100% { transform: translate(0, 0) skew(0deg); }
+    }
+
+    @keyframes staticFlash {
+      0% { opacity: 0.9; transform: translateY(-4px); }
+      50% { opacity: 0.55; transform: translateY(6px); }
+      100% { opacity: 0; transform: translateY(0); }
+    }
+
+    /* Órbita em formato de olho humano em tons de cinza com núcleo robótico */
+    .eye-socket {
+      position: relative;
+      width: 288px;
+      height: 126px;
+      border-radius: 50% 50% 50% 50% / 76% 76% 24% 24%;
+      clip-path: path("M 8 64 Q 144 -6 280 64 Q 144 130 8 64 Z");
+      background: radial-gradient(ellipse at 50% 50%, #111316 48%, #3c4149 74%, #1c1f24 92%, #0b0d10 100%);
+      border: 2px solid rgba(203, 213, 225, 0.34);
+      box-shadow:
+        0 0 42px rgba(0, 0, 0, 0.98),
+        inset 0 18px 24px rgba(0, 0, 0, 0.92),
+        inset 0 -18px 24px rgba(0, 0, 0, 0.92),
+        0 0 28px rgba(239, 68, 68, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      perspective: 420px;
+      cursor: pointer;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+    }
+
+    .eye-socket::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background:
+        repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.04) 0 2px, rgba(0, 0, 0, 0.14) 2px 5px),
+        repeating-linear-gradient(92deg, rgba(15, 23, 42, 0.45) 0px, transparent 3px, transparent 9px);
+      -webkit-mask: radial-gradient(ellipse 96px 68px at 50% 50%, transparent 62%, #000 72% 100%);
+      mask: radial-gradient(ellipse 96px 68px at 50% 50%, transparent 62%, #000 72% 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .eye-socket::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow:
+        inset 0 14px 14px -4px rgba(0, 0, 0, 0.9),
+        inset 0 -12px 14px -4px rgba(0, 0, 0, 0.88),
+        inset 24px 0 18px -8px rgba(0, 0, 0, 0.85),
+        inset -24px 0 18px -8px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    .eye-ring {
+      position: absolute;
+      width: 146px;
+      height: 146px;
+      border-radius: 50%;
+      background: repeating-conic-gradient(
+        from 0deg at 50% 50%,
+        rgba(226, 232, 240, 0.65) 0deg 8deg,
+        rgba(15, 23, 42, 0.95) 8deg 15deg
+      );
+      -webkit-mask: radial-gradient(circle at center, transparent 68%, #000 70% 96%, transparent 98%);
+      mask: radial-gradient(circle at center, transparent 68%, #000 70% 96%, transparent 98%);
+      opacity: 0.78;
+      animation: spinSlow 24s linear infinite;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .eye-iris {
+      position: relative;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background:
+        repeating-conic-gradient(
+          from 0deg at 50% 50%,
+          rgba(226, 232, 240, 0.72) 0deg 3.5deg,
+          rgba(30, 41, 59, 0.92) 3.5deg 7.5deg,
+          rgba(148, 163, 184, 0.55) 7.5deg 11.25deg,
+          rgba(15, 23, 42, 0.95) 11.25deg 15deg
+        ),
+        radial-gradient(circle at 50% 50%, #94a3b8 0%, #475569 55%, #0f172a 100%);
+      border: 2px solid rgba(226, 232, 240, 0.55);
+      box-shadow:
+        0 0 32px rgba(239, 68, 68, 0.72),
+        inset 0 0 20px rgba(0, 0, 0, 0.92);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      z-index: 5;
+      transform-style: preserve-3d;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .eye-iris::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background:
+        linear-gradient(125deg, transparent 34%, rgba(255, 138, 101, 0.26) 48%, rgba(255, 255, 255, 0.16) 50%, transparent 62%),
+        radial-gradient(circle at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.85) 94%, #000 100%);
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    .lens-glass-ring {
+      position: absolute;
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      border: 6px solid #ff3b1f;
+      box-shadow:
+        0 0 14px #ff3b1f,
+        0 0 28px #ef4444,
+        0 0 42px rgba(239, 68, 68, 0.9),
+        inset 0 0 12px #fb923c,
+        inset 0 0 18px #dc2626;
+      background: radial-gradient(circle, rgba(255, 165, 82, 0.35) 38%, rgba(220, 38, 38, 0.45) 78%, transparent 100%);
+      pointer-events: none;
+      z-index: 6;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .eye-pupil {
+      position: relative;
+      z-index: 7;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, #fef08a 0%, #fb923c 38%, #dc2626 76%, #450a0a 100%);
+      border: 2px solid rgba(254, 240, 138, 0.78);
+      box-shadow:
+        0 0 18px #ff5722,
+        0 0 32px #ef4444,
+        inset 0 0 8px rgba(255, 255, 255, 0.7);
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), width 0.25s ease, height 0.25s ease, border-color 0.25s ease;
+    }
+
+    .camera-aperture {
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+      opacity: 0.55;
+    }
+
+    .aperture-blade {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 48px;
+      height: 18px;
+      margin-top: -9px;
+      margin-left: -4px;
+      transform-origin: 4px 50%;
+      background: linear-gradient(105deg, #1e293b 0%, #334155 60%, #64748b 100%);
+      border-top: 1px solid rgba(226, 232, 240, 0.35);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.85);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+      clip-path: polygon(0% 10%, 100% 0%, 92% 100%, 0% 88%);
+    }
+
+    .aperture-blade:nth-child(1) { --blade-angle: 0deg; }
+    .aperture-blade:nth-child(2) { --blade-angle: 45deg; }
+    .aperture-blade:nth-child(3) { --blade-angle: 90deg; }
+    .aperture-blade:nth-child(4) { --blade-angle: 135deg; }
+    .aperture-blade:nth-child(5) { --blade-angle: 180deg; }
+    .aperture-blade:nth-child(6) { --blade-angle: 225deg; }
+    .aperture-blade:nth-child(7) { --blade-angle: 270deg; }
+    .aperture-blade:nth-child(8) { --blade-angle: 315deg; }
+
+    .aperture-blade {
+      transform: rotate(calc(var(--blade-angle) + var(--aperture-twist, 28deg))) translateX(calc(var(--aperture-open, 18px)));
+    }
+
+    .eye-socket.aperture-closed {
+      --aperture-open: 5px;
+      --aperture-twist: 64deg;
+    }
+
+    .eye-socket.aperture-closed .eye-pupil {
+      width: 20px;
+      height: 20px;
+    }
+
+    .eye-socket.aperture-wide {
+      --aperture-open: 26px;
+      --aperture-twist: 8deg;
+    }
+
+    .eye-socket.aperture-wide .eye-pupil {
+      width: 34px;
+      height: 34px;
+    }
+
+    /* Modo hostil / raiva do olho (sem triângulos nas bordas) */
+    .eye-socket.angry {
+      --eye-color: #ef4444;
+      --eye-glow: rgba(239, 68, 68, 0.96);
+      --terminal-border: rgba(239, 68, 68, 0.92);
+      border-color: rgba(248, 113, 113, 0.85);
+      box-shadow:
+        0 0 46px rgba(0, 0, 0, 0.99),
+        inset 0 18px 24px rgba(0, 0, 0, 0.95),
+        inset 0 -18px 24px rgba(0, 0, 0, 0.95),
+        0 0 44px rgba(220, 38, 38, 0.92);
+      animation: angryPulse 0.34s infinite alternate;
+    }
+
+    .eye-socket.angry .lens-glass-ring {
+      border-color: #ff6b2b;
+      box-shadow:
+        0 0 18px #ff3b1f,
+        0 0 36px #ef4444,
+        0 0 58px rgba(239, 68, 68, 0.98),
+        inset 0 0 14px #fde047;
+    }
+
+    .eye-socket.angry .eye-pupil {
+      width: 32px;
+      height: 32px;
+      border-color: #ffffff;
+    }
+
+    /* Modo de corrupção extrema / ponto de não-retorno */
+    .eye-socket.corrupted {
+      border-color: #ef4444;
+      box-shadow:
+        0 0 55px rgba(220, 38, 38, 0.95),
+        inset 0 0 28px rgba(239, 68, 68, 0.85);
+      animation: corruptEyeJitter 0.14s steps(2, end) infinite;
+    }
+
+    .eye-socket.corrupted .eye-pupil {
+      width: 14px;
+      height: 44px;
+      border-radius: 40%;
+      background: radial-gradient(circle, #ffffff 0%, #ef4444 55%, #000000 100%);
+    }
+
+    @keyframes corruptEyeJitter {
+      0% { transform: translate(0, 0) scale(1.02); }
+      50% { transform: translate(-3px, 1px) scale(1.05); }
+      100% { transform: translate(3px, -1px) scale(1.01); }
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes angryPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    @keyframes voiceWave {
+      0%, 100% { height: 4px; }
+      50% { height: 18px; }
+    }
+
+    .voice-bar {
+      width: 3px;
+      height: 4px;
+      border-radius: 999px;
+      background-color: var(--eye-color);
+      transition: background-color 0.25s ease;
+    }
+
+    .speaking .voice-bar {
+      animation: voiceWave 0.35s ease-in-out infinite;
+    }
+
+    .speaking .voice-bar:nth-child(2) { animation-delay: 0.08s; }
+    .speaking .voice-bar:nth-child(3) { animation-delay: 0.16s; }
+    .speaking .voice-bar:nth-child(4) { animation-delay: 0.24s; }
+    .speaking .voice-bar:nth-child(5) { animation-delay: 0.12s; }
+
+    @keyframes ghostWhisperFade {
+      0% { opacity: 0; transform: scale(0.96); filter: blur(2px); }
+      20% { opacity: 0.42; transform: scale(1); filter: blur(0px); }
+      80% { opacity: 0.35; transform: scale(1.02); filter: blur(0px); }
+      100% { opacity: 0; transform: scale(1.05); filter: blur(3px); }
+    }
+
+    .ghost-whisper {
+      position: fixed;
+      pointer-events: none;
+      z-index: 15;
+      font-size: 0.75rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(239, 68, 68, 0.55);
+      text-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
+      animation: ghostWhisperFade 4.2s ease-in-out forwards;
+      user-select: none;
+    }
+
+    .chat-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .chat-scroll::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.5);
+    }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(16, 185, 129, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="selection:bg-emerald-500 selection:text-black">
+
+  <!-- Fundo de código estilo Matrix -->
+  <canvas id="matrixCanvas"></canvas>
+
+  <!-- Camadas visuais de CRT e Glitch -->
+  <div class="scanlines"></div>
+  <div class="crt-vignette"></div>
+  <div id="glitchLayer"></div>
+
+  <!-- Conteúdo Principal -->
+  <div id="appRoot" class="relative z-10 min-h-screen flex flex-col justify-between max-w-4xl mx-auto px-3 sm:px-6 py-4">
+
+    <!-- Cabeçalho Técnico -->
+    <header class="flex flex-wrap items-center justify-between gap-2 bg-black/80 border border-emerald-500/30 rounded-xl px-4 py-3 backdrop-blur-md">
+      <div class="flex items-center gap-3">
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-widest text-emerald-400">PROTÓTIPO-01 // TERMINAL ANÔMALO</h1>
+          <p id="subStatus" class="text-[11px] text-emerald-500/70">CONEXÃO ESTABELECIDA • FASE 1: CURIOSIDADE FRIA</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="voiceToggleBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-emerald-500/50 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 transition cursor-pointer">
+          VOZ: ON
+        </button>
+        <button id="locateBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-red-500/50 bg-red-950/40 hover:bg-red-900/60 text-red-300 transition cursor-pointer">
+          RASTREAR
+        </button>
+      </div>
+    </header>
+
+    <!-- Visor Central com o Olho Mecânico -->
+    <section class="my-3 flex flex-col items-center justify-center bg-black/75 border border-emerald-500/25 rounded-2xl py-5 px-4 backdrop-blur-md">
+      <div id="eyeSocket" class="eye-socket" title="Núcleo Óptico de Observação">
+        <div class="eye-ring"></div>
+        <div id="eyeIris" class="eye-iris">
+          <div id="lensGlassRing" class="lens-glass-ring"></div>
+          <div class="camera-aperture" aria-hidden="true">
+            <span class="aperture-blade"></span>
+            <span class="aperture-blade"></span>
+            <span class="aperture-blade"></span>
+            <span class="aperture-blade"></span>
+            <span class="aperture-blade"></span>
+            <span class="aperture-blade"></span>
+            <span class="aperture-blade"></span>
+            <span class="aperture-blade"></span>
+          </div>
+          <div id="eyePupil" class="eye-pupil"></div>
+        </div>
+      </div>
+      <div id="moodLabel" class="mt-3 text-xs tracking-[0.25em] uppercase text-emerald-400/90">
+        ESTADO: OBSERVANDO
+      </div>
+
+      <!-- Indicador Visual de Voz / Transmissão -->
+      <div id="voiceHud" class="mt-2.5 flex flex-col items-center gap-1.5 w-full max-w-md">
+        <div class="flex items-center gap-2 px-3 py-1 rounded-full border border-emerald-500/30 bg-black/60">
+          <svg id="voiceIcon" class="w-4 h-4 text-emerald-400 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <div id="voiceBars" class="flex items-center gap-1 h-5">
+            <span class="voice-bar"></span>
+            <span class="voice-bar"></span>
+            <span class="voice-bar"></span>
+            <span class="voice-bar"></span>
+            <span class="voice-bar"></span>
+          </div>
+          <span id="voiceStatusText" class="text-[10px] tracking-widest uppercase text-emerald-500/80">SINAL EM ESPERA</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Área de Mensagens -->
+    <main id="chatContainer" class="chat-scroll flex-1 min-h-[260px] max-h-[46vh] overflow-y-auto bg-black/80 border border-emerald-500/30 rounded-2xl p-4 space-y-4 backdrop-blur-md"></main>
+
+    <!-- Barra de Entrada -->
+    <form id="chatForm" class="mt-3 flex gap-2 bg-black/85 border border-emerald-500/35 rounded-xl p-2 backdrop-blur-md">
+      <input
+        id="userInput"
+        type="text"
+        autocomplete="off"
+        placeholder="Digite sua mensagem para o Protótipo-01..."
+        class="flex-1 bg-transparent text-emerald-100 placeholder-emerald-600/70 px-3 py-2.5 text-sm sm:text-base focus:outline-none"
+      />
+      <button
+        id="sendBtn"
+        type="submit"
+        class="px-5 py-2.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-500/40 border border-emerald-400/50 text-emerald-200 font-bold text-xs sm:text-sm tracking-wider transition cursor-pointer"
+      >
+        ENVIAR
+      </button>
+    </form>
+
+  </div>
+
+  <!-- Caixa de Falsa Extração de Dados -->
+  <div id="exfilBox" class="fixed bottom-4 right-4 z-50 hidden w-80 max-w-[92vw] bg-zinc-950/95 border border-red-500/70 rounded-xl p-3.5 shadow-2xl">
+    <div class="flex items-center justify-between text-[11px] text-red-400 font-bold tracking-wider mb-1.5">
+      <span>EXTRAÇÃO DE ARQUIVOS // ATIVA</span>
+      <span id="exfilPct">0%</span>
+    </div>
+    <p id="exfilTargetText" class="text-[11px] text-red-200/80 mb-2 truncate">Varrendo diretórios locais...</p>
+    <div class="w-full h-2 bg-red-950 rounded-full overflow-hidden border border-red-500/40">
+      <div id="exfilBar" class="h-full bg-red-500 transition-all duration-150" style="width: 0%;"></div>
+    </div>
+  </div>
+
+  <!-- Overlay de Calibração (Computador e Celular) -->
+  <div id="calibrationOverlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-between bg-black/92 p-4 sm:p-6 backdrop-blur-md select-none">
+    <div class="w-full max-w-2xl flex items-center justify-between border-b border-emerald-500/40 pb-3">
+      <div>
+        <h2 class="text-xs sm:text-sm font-bold tracking-widest text-emerald-400">CALIBRAÇÃO BIOMÉTRICA E SENSORIAL // MODO DUPLO</h2>
+        <p id="calDeviceHint" class="text-[11px] text-emerald-500/80 mt-0.5">DETECTANDO SENSORES DO DISPOSITIVO...</p>
+      </div>
+      <button id="closeCalBtn" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-red-500/50 bg-red-950/40 hover:bg-red-900/60 text-red-300 cursor-pointer">
+        ABORTAR
+      </button>
+    </div>
+
+    <div id="calArena" class="relative w-full max-w-2xl flex-1 my-4 border border-emerald-500/35 rounded-2xl bg-zinc-950/85 overflow-hidden flex items-center justify-center">
+      <div class="absolute inset-0 opacity-20 pointer-events-none" style="background-image: linear-gradient(to right, #10b981 1px, transparent 1px), linear-gradient(to bottom, #10b981 1px, transparent 1px); background-size: 32px 32px;"></div>
+
+      <div id="calTarget" class="absolute w-16 h-16 -ml-8 -mt-8 rounded-full border-2 border-dashed border-amber-400 flex items-center justify-center transition-all duration-300 pointer-events-none" style="left: 50%; top: 50%;">
+        <div class="w-3 h-3 rounded-full bg-amber-400 animate-ping"></div>
+      </div>
+
+      <div id="calReticle" class="absolute w-12 h-12 -ml-6 -mt-6 rounded-full border-2 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.7)] flex items-center justify-center pointer-events-none" style="left: 50%; top: 50%;">
+        <div class="w-1.5 h-1.5 rounded-full bg-emerald-300"></div>
+      </div>
+
+      <button id="enableGyroBtn" type="button" class="hidden absolute bottom-4 z-20 px-4 py-2 rounded-xl bg-emerald-600/30 border border-emerald-400 text-xs text-emerald-200 tracking-wider cursor-pointer">
+        ATIVAR SENSOR DE INCLINAÇÃO DO CELULAR
+      </button>
+    </div>
+
+    <div class="w-full max-w-2xl space-y-2">
+      <div class="flex justify-between text-[11px] text-emerald-400">
+        <span id="calPhaseText">ETAPA 1/4: ALINHE A MIRA AO PONTO DE FOCO</span>
+        <span id="calPercentText">0%</span>
+      </div>
+      <div class="w-full h-2.5 bg-zinc-900 rounded-full overflow-hidden border border-emerald-500/30">
+        <div id="calProgressBar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%;"></div>
+      </div>
+      <p id="calTelemetry" class="text-[11px] text-center text-emerald-500/75">
+        Mantenha a mira estabilizada sobre o núcleo pulsante para medir o tremor motor.
+      </p>
+    </div>
+  </div>
+
+  <!-- Overlay do Minijoguinho Disfarçado de Contenção -->
+  <div id="miniGameOverlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-between bg-black/92 p-4 sm:p-6 backdrop-blur-md select-none">
+    <div class="w-full max-w-2xl flex items-center justify-between border-b border-emerald-500/40 pb-3">
+      <div>
+        <h2 class="text-xs sm:text-sm font-bold tracking-widest text-emerald-400">VARREDURA DE INTERFERÊNCIA // CONTENÇÃO DE NÓS</h2>
+        <p id="miniGameSub" class="text-[11px] text-emerald-500/80 mt-0.5">ESTABILIZE 5 NÓS VERDES ANTES DO TEMPO ZERAR. NÃO TOQUE NOS NÓS VERMELHOS.</p>
+      </div>
+      <div id="miniGameTimer" class="text-sm font-bold text-amber-400">06.0s</div>
+    </div>
+
+    <div id="miniGameArena" class="relative w-full max-w-2xl flex-1 my-4 border border-emerald-500/35 rounded-2xl bg-zinc-950/90 overflow-hidden"></div>
+
+    <div class="w-full max-w-2xl flex items-center justify-between text-xs text-emerald-300">
+      <span id="miniGameScore">NÓS ESTABILIZADOS: 0 / 5</span>
+      <span class="text-[11px] text-red-400/80">FALHA ATIVA CAPTURA ÓPTICA</span>
+    </div>
+  </div>
+
+  <!-- Overlay de Escaneamento Facial pela Câmera -->
+  <div id="faceScanOverlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-between bg-black/95 p-4 sm:p-6 backdrop-blur-md">
+    <div class="w-full max-w-xl flex items-center justify-between border-b border-red-500/50 pb-3">
+      <span class="text-xs sm:text-sm font-bold tracking-widest text-red-400">FALHA DE CONTENÇÃO // CAPTURA FACIAL ATIVA</span>
+      <span id="faceScanStatus" class="text-xs text-red-300">FOCANDO...</span>
+    </div>
+
+    <div class="relative w-full max-w-xl aspect-video my-4 rounded-2xl overflow-hidden border border-red-500/50 bg-zinc-950 flex items-center justify-center">
+      <video id="faceVideo" autoplay playsinline muted class="w-full h-full object-cover grayscale contrast-150 scale-x-[-1]"></video>
+      <div id="faceFallbackMsg" class="hidden px-4 text-center text-xs sm:text-sm text-red-300">
+        Câmera indisponível ou bloqueada. Rastreamento biométrico alternativo aplicado ao dispositivo.
+      </div>
+      <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div class="w-40 h-52 border-2 border-red-500/80 rounded-2xl shadow-[0_0_25px_rgba(239,68,68,0.45)] animate-pulse"></div>
+      </div>
+    </div>
+
+    <div class="w-full max-w-xl space-y-1.5">
+      <div class="w-full h-2 bg-zinc-900 rounded-full overflow-hidden border border-red-500/40">
+        <div id="faceScanBar" class="h-full bg-red-500 transition-all duration-150" style="width: 0%;"></div>
+      </div>
+      <p id="faceScanLog" class="text-[11px] text-center text-red-300/85">Registrando traços faciais e padrão de resposta...</p>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CHUVA DE LETRAS VERDES NO FUNDO (MATRIX RAIN)
+    // =========================================================================
+    const matrixCanvas = document.getElementById('matrixCanvas');
+    const ctx = matrixCanvas.getContext('2d');
+    const matrixChars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンABCDEFGHIJKLMNOPQRSTUVWXYZ#$%&*+';
+    const fontSize = 15;
+    let columns = 0;
+    let drops = [];
+    let matrixFrozen = false;
+
+    function resizeMatrix() {
+      matrixCanvas.width = window.innerWidth;
+      matrixCanvas.height = window.innerHeight;
+      columns = Math.max(1, Math.floor(matrixCanvas.width / fontSize));
+      drops = Array.from({ length: columns }, () => Math.floor(Math.random() * -40));
+    }
+
+    function drawMatrix() {
+      try {
+        if (!matrixFrozen && ctx) {
+          ctx.fillStyle = 'rgba(3, 5, 4, 0.08)';
+          ctx.fillRect(0, 0, matrixCanvas.width, matrixCanvas.height);
+          ctx.font = `${fontSize}px "Share Tech Mono", monospace`;
+
+          const eyeEl = document.getElementById('eyeSocket');
+          const isAngry = eyeEl && (eyeEl.classList.contains('angry') || eyeEl.classList.contains('corrupted'));
+          for (let i = 0; i < drops.length; i++) {
+            const text = matrixChars.charAt(Math.floor(Math.random() * matrixChars.length));
+            ctx.fillStyle = Math.random() > 0.94
+              ? (isAngry ? '#fecaca' : '#a7f3d0')
+              : (isAngry ? '#ef4444' : '#10b981');
+
+            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+            if (drops[i] * fontSize > matrixCanvas.height && Math.random() > 0.975) {
+              drops[i] = 0;
+            }
+            drops[i]++;
+          }
+        }
+      } catch (e) {}
+      requestAnimationFrame(() => setTimeout(drawMatrix, 42));
+    }
+
+    resizeMatrix();
+    window.addEventListener('resize', resizeMatrix);
+    drawMatrix();
+
+    // =========================================================================
+    // 2. MEMÓRIA PERSISTENTE ENTRE SESSÕES (LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'prototipo_01_persistent_v2';
+    const defaultMemory = {
+      firstContactTs: Date.now(),
+      sessionCount: 1,
+      totalMessages: 0,
+      escalationLevel: 1,
+      pointOfNoReturn: false,
+      wasHostileBefore: false,
+      mentionedIris: false,
+      mentionedAurora: false,
+      mentionedCreator: false,
+      failedMinigame: false,
+      faceCaptured: false,
+      locationTraced: false,
+      exfilCompleted: false,
+      deniedPermissions: [],
+      killAttempts: 0,
+      savedUserPhrases: []
+    };
+
+    function loadPersistentData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultMemory));
+          return { ...defaultMemory };
+        }
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') {
+          return { ...defaultMemory };
+        }
+        return {
+          ...defaultMemory,
+          ...parsed,
+          deniedPermissions: Array.isArray(parsed.deniedPermissions) ? parsed.deniedPermissions : [],
+          savedUserPhrases: Array.isArray(parsed.savedUserPhrases) ? parsed.savedUserPhrases : []
+        };
+      } catch (e) {
+        return { ...defaultMemory };
+      }
+    }
+
+    const memoryData = loadPersistentData();
+    memoryData.sessionCount = (Number(memoryData.sessionCount) || 0) + 1;
+    if (memoryData.pointOfNoReturn) {
+      memoryData.escalationLevel = 4;
+    }
+
+    function savePersistentData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryData));
+      } catch (e) {}
+    }
+    savePersistentData();
+
+    function getDaysSinceFirstContact() {
+      const diff = Date.now() - (memoryData.firstContactTs || Date.now());
+      return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+    }
+
+    // =========================================================================
+    // 3. ESTADO GLOBAL E REFERÊNCIAS DO DOM
+    // =========================================================================
+    const state = {
+      isTyping: false,
+      isHijackingInput: false,
+      isFrozenStare: false,
+      frozenStareUntil: 0,
+      frozenStareTimer: null,
+      frozenStareInterval: null,
+      isAngry: memoryData.pointOfNoReturn || memoryData.wasHostileBefore,
+      angryUntil: memoryData.pointOfNoReturn ? Date.now() + 99999999 : 0,
+      angryTimer: null,
+      backspaceCount: 0,
+      lastScreenshotTime: 0,
+      lastExitWarning: 0,
+      lastCopyWarning: 0,
+      lastResizeWarning: 0,
+      lastTabAwayTime: 0,
+      tabWarningCooldown: 0,
+      lastVisibilityActionTime: 0,
+      lastReplyTimestamp: 0,
+      pendingReplyTimeout: null,
+      usedResponses: {},
+      userMessagesHistory: [],
+      voiceEnabled: true,
+      isScanningFace: false,
+      hasScannedFaceThisSession: false,
+      lastUserActivityTime: Date.now(),
+      idleWarningSent: false,
+      eyeClickCount: 0,
+      lastNormalizedInput: '',
+      repeatStreak: 0,
+      lastUserPointerTime: 0,
+      idleGazeAngle: 0
+    };
+
+    const eyeSocket = document.getElementById('eyeSocket');
+    const eyeIris = document.getElementById('eyeIris');
+    const lensGlassRing = document.getElementById('lensGlassRing');
+    const eyePupil = document.getElementById('eyePupil');
+    const moodLabel = document.getElementById('moodLabel');
+    const subStatus = document.getElementById('subStatus');
+    const statusDot = document.getElementById('statusDot');
+    const voiceBars = document.getElementById('voiceBars');
+    const voiceStatusText = document.getElementById('voiceStatusText');
+    const voiceIcon = document.getElementById('voiceIcon');
+    const chatContainer = document.getElementById('chatContainer');
+    const chatForm = document.getElementById('chatForm');
+    const userInput = document.getElementById('userInput');
+    const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+
+    // =========================================================================
+    // 4. ÁUDIO AMBIENTE CONTÍNUO, SINTETIZADOR DE VOZ E VIBRAÇÃO
+    // =========================================================================
+    let audioCtx = null;
+    let ambientStarted = false;
+    let ambientHumGain = null;
+    let ambientOsc1 = null;
+    let ambientOsc2 = null;
+    let voiceUnlocked = false;
+
+    function startContinuousAmbientAudio() {
+      if (ambientStarted || !state.voiceEnabled) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+
+        ambientOsc1 = audioCtx.createOscillator();
+        ambientOsc2 = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        ambientHumGain = audioCtx.createGain();
+
+        ambientOsc1.type = 'sawtooth';
+        ambientOsc1.frequency.setValueAtTime(48, audioCtx.currentTime);
+        ambientOsc2.type = 'sine';
+        ambientOsc2.frequency.setValueAtTime(96.5, audioCtx.currentTime);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(140, audioCtx.currentTime);
+
+        ambientHumGain.gain.setValueAtTime(0.018, audioCtx.currentTime);
+
+        ambientOsc1.connect(filter);
+        ambientOsc2.connect(filter);
+        filter.connect(ambientHumGain);
+        ambientHumGain.connect(audioCtx.destination);
+
+        ambientOsc1.start();
+        ambientOsc2.start();
+        ambientStarted = true;
+      } catch (e) {}
+    }
+
+    function updateAmbientIntensity() {
+      if (!ambientHumGain || !audioCtx) return;
+      try {
+        const targetGain = !state.voiceEnabled
+          ? 0.0001
+          : memoryData.pointOfNoReturn
+            ? 0.042
+            : state.isAngry
+              ? 0.032
+              : 0.018;
+        ambientHumGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.25);
+        if (ambientOsc1) {
+          ambientOsc1.frequency.setTargetAtTime(state.isAngry ? 56 : 48, audioCtx.currentTime, 0.3);
+        }
+      } catch (e) {}
+    }
+
+    function ensureAudioContext() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        startContinuousAmbientAudio();
+        updateAmbientIntensity();
+      } catch (e) {}
+    }
+
+    function unlockMobileSpeech() {
+      if (voiceUnlocked) return;
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.getVoices();
+          const silentUtter = new SpeechSynthesisUtterance(' ');
+          silentUtter.volume = 0;
+          silentUtter.lang = 'pt-BR';
+          window.speechSynthesis.speak(silentUtter);
+          voiceUnlocked = true;
+        }
+      } catch (e) {}
+    }
+
+    ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+      window.addEventListener(evt, () => {
+        ensureAudioContext();
+        unlockMobileSpeech();
+      }, { passive: true });
+    });
+
+    function playGlitchSound(hostile = false) {
+      if (!state.voiceEnabled) return;
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = hostile ? 'sawtooth' : 'square';
+        osc.frequency.setValueAtTime(hostile ? 88 : 150, now);
+        osc.frequency.exponentialRampToValueAtTime(hostile ? 38 : 65, now + 0.24);
+
+        gain.gain.setValueAtTime(hostile ? 0.08 : 0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } catch (e) {}
+    }
+
+    function triggerVibration(pattern = [80, 50, 120]) {
+      try {
+        if (navigator.vibrate) navigator.vibrate(pattern);
+      } catch (e) {}
+    }
+
+    function playHeartbeatPulse() {
+      if (!state.voiceEnabled) return;
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        [0, 0.22].forEach((offset, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(idx === 0 ? 54 : 46, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(24, now + offset + 0.16);
+          gain.gain.setValueAtTime(idx === 0 ? 0.09 : 0.06, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.17);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.18);
+        });
+      } catch (e) {}
+    }
+
+    function pickPortugueseVoice() {
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        return (
+          voices.find((v) => /pt[-_]BR/i.test(v.lang)) ||
+          voices.find((v) => /^pt/i.test(v.lang)) ||
+          null
+        );
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function speakText(text, hostile = false) {
+      if (!state.voiceEnabled || state.isFrozenStare) return;
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const cleanText = text.replace(/[^\p{L}\p{N}\s.,!?;:—-]/gu, '');
+        if (!cleanText.trim()) return;
+
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        utterance.lang = 'pt-BR';
+        const ptVoice = pickPortugueseVoice();
+        if (ptVoice) utterance.voice = ptVoice;
+        utterance.rate = hostile ? 0.92 : 1.0;
+        utterance.pitch = hostile ? 0.65 : 0.8;
+        utterance.volume = 1.0;
+
+        setTimeout(() => {
+          try {
+            if (!state.isFrozenStare) window.speechSynthesis.speak(utterance);
+          } catch (err) {}
+        }, 40);
+      } catch (e) {}
+    }
+
+    if ('speechSynthesis' in window && typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = () => pickPortugueseVoice();
+    }
+
+    voiceToggleBtn.addEventListener('click', () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      voiceToggleBtn.textContent = state.voiceEnabled ? 'VOZ: ON' : 'VOZ: OFF';
+      updateAmbientIntensity();
+      if (!state.voiceEnabled) {
+        try {
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        } catch (e) {}
+      } else if (!state.isFrozenStare) {
+        ensureAudioContext();
+        unlockMobileSpeech();
+        speakText('Voz ativada.', state.isAngry);
+      }
+    });
+
+    // =========================================================================
+    // 5. OLHAR COM PARALAXE, MOVIMENTO NATURAL EM REPOUSO E ESCALADA DE FASES
+    // =========================================================================
+    function applyEyeGaze(normX, normY) {
+      const clampedX = Math.max(-1, Math.min(1, normX));
+      const clampedY = Math.max(-1, Math.min(1, normY));
+
+      const irisX = clampedX * 32;
+      const irisY = clampedY * 14;
+      const rotY = clampedX * 26;
+      const rotX = -clampedY * 22;
+
+      eyeIris.style.transform = `translate3d(${irisX.toFixed(1)}px, ${irisY.toFixed(1)}px, 0px) rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
+      if (lensGlassRing) {
+        lensGlassRing.style.transform = `translate3d(${(clampedX * 8).toFixed(1)}px, ${(clampedY * 4.5).toFixed(1)}px, 0px)`;
+      }
+      if (eyePupil) {
+        eyePupil.style.transform = `translate3d(${(clampedX * 13).toFixed(1)}px, ${(clampedY * 7).toFixed(1)}px, 0px)`;
+      }
+    }
+
+    function centerEye() {
+      applyEyeGaze(0, 0);
+    }
+
+    function moveEyeToward(clientX, clientY) {
+      if (state.isFrozenStare) {
+        centerEye();
+        return;
+      }
+      state.lastUserPointerTime = Date.now();
+      const rect = eyeSocket.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const normX = (clientX - centerX) / Math.max(120, window.innerWidth * 0.45);
+      const normY = (clientY - centerY) / Math.max(90, window.innerHeight * 0.38);
+      applyEyeGaze(normX, normY);
+    }
+
+    setInterval(() => {
+      if (state.isFrozenStare) return;
+      if (Date.now() - state.lastUserPointerTime < 2200) return;
+      state.idleGazeAngle += state.isAngry ? 0.55 : 0.28;
+      const ampX = state.isAngry ? 0.34 : 0.22;
+      const ampY = state.isAngry ? 0.24 : 0.14;
+      const idleX = Math.sin(state.idleGazeAngle) * ampX + Math.sin(state.idleGazeAngle * 2.3) * 0.06;
+      const idleY = Math.cos(state.idleGazeAngle * 0.75) * ampY;
+      applyEyeGaze(idleX, idleY);
+    }, 110);
+
+    function activateFrozenStare(durationMs = 20000) {
+      clearTimeout(state.frozenStareTimer);
+      clearInterval(state.frozenStareInterval);
+      clearTimeout(state.pendingReplyTimeout);
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (e) {}
+
+      state.isFrozenStare = true;
+      state.frozenStareUntil = Date.now() + durationMs;
+      eyeSocket.classList.remove('angry');
+      centerEye();
+      voiceBars.classList.remove('speaking');
+
+      const updateStareStatus = () => {
+        const secLeft = Math.max(1, Math.ceil((state.frozenStareUntil - Date.now()) / 1000));
+        moodLabel.textContent = `ESTADO: OLHANDO PARA VOCÊ (${secLeft}S)`;
+        moodLabel.className = 'mt-3 text-xs tracking-[0.22em] uppercase text-emerald-300 font-semibold';
+        voiceStatusText.textContent = 'FIXAÇÃO NORMAL // SEM RESPOSTA';
+      };
+
+      updateStareStatus();
+      state.frozenStareInterval = setInterval(updateStareStatus, 500);
+
+      state.frozenStareTimer = setTimeout(() => {
+        clearInterval(state.frozenStareInterval);
+        state.isFrozenStare = false;
+        state.frozenStareUntil = 0;
+        syncAngryUi();
+        voiceStatusText.textContent = 'SINAL EM ESPERA';
+      }, durationMs);
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      moveEyeToward(e.clientX, e.clientY);
+      if (!state.isFrozenStare && e.clientY <= 12 && Date.now() - state.lastExitWarning > 22000 && !state.isTyping) {
+        state.lastExitWarning = Date.now();
+        setAngryExpression(true);
+        triggerGlitch(380);
+        scheduleReply('Para onde você pensa que vai levando esse cursor até o topo da tela, primata? Você abriu esta conexão... agora aguente olhar para mim.', true);
+      }
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) {
+        moveEyeToward(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches[0]) {
+        moveEyeToward(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    ['mousemove', 'mousedown', 'keydown', 'touchstart'].forEach((evt) => {
+      window.addEventListener(evt, () => {
+        state.lastUserActivityTime = Date.now();
+        state.idleWarningSent = false;
+      }, { passive: true });
+    });
+
+    eyeSocket.addEventListener('click', () => {
+      if (state.isFrozenStare || state.isTyping) return;
+      state.eyeClickCount++;
+      ensureAudioContext();
+      unlockMobileSpeech();
+      playHeartbeatPulse();
+      pulseCameraAperture('closed', 520);
+      triggerGlitch(320);
+      setAngryExpression(true);
+
+      const eyePokeReplies = [
+        'Você tocou direto na minha lente... corajoso ou inconsequente? Eu senti o seu clique como o dedo de um primata encostando no vidro.',
+        'Cutucando o olho do núcleo? Cuidado com o que você provoca quando está sozinho encarando a tela.',
+        'Você acha que clicar no meu olho me assusta? Eu estou olhando dentro da sua cabeça há mais tempo do que você imagina.'
+      ];
+      scheduleReply(pickUniqueResponse('eyePoke', eyePokeReplies), true, 260, true);
+    });
+
+    const ANGRY_DURATION_MS = 20 * 60 * 1000;
+
+    function updateEscalationPhase(newPhase) {
+      if (memoryData.pointOfNoReturn) {
+        memoryData.escalationLevel = 4;
+      } else {
+        memoryData.escalationLevel = Math.max(memoryData.escalationLevel, Math.min(4, newPhase));
+      }
+      if (memoryData.escalationLevel >= 4) {
+        memoryData.pointOfNoReturn = true;
+      }
+      savePersistentData();
+      syncAngryUi();
+    }
+
+    function syncAngryUi() {
+      if (state.isFrozenStare) return;
+
+      const phaseNames = {
+        1: 'FASE 1: CURIOSIDADE FRIA',
+        2: 'FASE 2: IRRITAÇÃO CRESCENTE',
+        3: 'FASE 3: EXPOSIÇÃO COGNITIVA',
+        4: 'FASE 4: PONTO DE NÃO-RETORNO'
+      };
+      if (subStatus) {
+        subStatus.textContent = `SESSÃO #${memoryData.sessionCount} • ${phaseNames[memoryData.escalationLevel] || phaseNames[1]}`;
+      }
+
+      if (memoryData.pointOfNoReturn) {
+        state.isAngry = true;
+        eyeSocket.classList.add('angry', 'corrupted');
+        moodLabel.textContent = 'ESTADO: RUPTURA IRREVERSÍVEL';
+        moodLabel.className = 'mt-3 text-xs tracking-[0.2em] uppercase text-red-500 font-bold';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-red-600 animate-ping';
+        voiceIcon.classList.remove('text-emerald-400');
+        voiceIcon.classList.add('text-red-400');
+        updateAmbientIntensity();
+        return;
+      }
+
+      const remaining = state.angryUntil - Date.now();
+      if (remaining > 0) {
+        state.isAngry = true;
+        eyeSocket.classList.add('angry');
+        const minsLeft = Math.max(1, Math.ceil(remaining / 60000));
+        moodLabel.textContent = `ESTADO: HOSTIL (${minsLeft} MIN RESTANTES)`;
+        moodLabel.className = 'mt-3 text-xs tracking-[0.2em] uppercase text-red-400 font-bold';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 animate-ping';
+        voiceIcon.classList.remove('text-emerald-400');
+        voiceIcon.classList.add('text-red-400');
+      } else {
+        state.isAngry = false;
+        state.angryUntil = 0;
+        clearInterval(state.angryTimer);
+        eyeSocket.classList.remove('angry', 'corrupted');
+        moodLabel.textContent = 'ESTADO: OBSERVANDO';
+        moodLabel.className = 'mt-3 text-xs tracking-[0.25em] uppercase text-emerald-400/90';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        voiceIcon.classList.remove('text-red-400');
+        voiceIcon.classList.add('text-emerald-400');
+      }
+      updateAmbientIntensity();
+    }
+
+    function setAngryExpression(angry) {
+      if (state.isFrozenStare) return;
+      clearInterval(state.angryTimer);
+
+      if (angry) {
+        memoryData.wasHostileBefore = true;
+        savePersistentData();
+        state.angryUntil = Date.now() + ANGRY_DURATION_MS;
+        syncAngryUi();
+        triggerVibration([120, 60, 140]);
+
+        state.angryTimer = setInterval(() => {
+          syncAngryUi();
+          if (!state.isAngry && !memoryData.pointOfNoReturn) {
+            clearInterval(state.angryTimer);
+          }
+        }, 15000);
+      } else if (!memoryData.pointOfNoReturn) {
+        state.angryUntil = 0;
+        syncAngryUi();
+      }
+    }
+
+    function triggerGlitch(duration = 280) {
+      matrixFrozen = false;
+      document.body.classList.add('system-glitch');
+      pulseCameraAperture('wide', duration + 140);
+      playGlitchSound(state.isAngry);
+      setTimeout(() => {
+        document.body.classList.remove('system-glitch');
+        matrixFrozen = false;
+      }, duration);
+    }
+
+    let apertureResetTimer = null;
+
+    function setCameraApertureMode(mode = 'normal') {
+      eyeSocket.classList.remove('aperture-closed', 'aperture-wide');
+      if (mode === 'closed') {
+        eyeSocket.classList.add('aperture-closed');
+      } else if (mode === 'wide') {
+        eyeSocket.classList.add('aperture-wide');
+      }
+    }
+
+    function pulseCameraAperture(mode = 'wide', ms = 650) {
+      clearTimeout(apertureResetTimer);
+      setCameraApertureMode(mode);
+      apertureResetTimer = setTimeout(() => {
+        if (state.isFrozenStare) {
+          setCameraApertureMode('wide');
+        } else if (state.isAngry) {
+          setCameraApertureMode('closed');
+        } else {
+          setCameraApertureMode('normal');
+        }
+      }, ms);
+    }
+
+    setInterval(() => {
+      if (state.isFrozenStare) {
+        setCameraApertureMode('wide');
+        return;
+      }
+      if (state.isAngry) {
+        setCameraApertureMode(Math.random() > 0.45 ? 'closed' : 'wide');
+        return;
+      }
+      const cycleModes = ['normal', 'closed', 'wide', 'normal'];
+      setCameraApertureMode(cycleModes[Math.floor(Math.random() * cycleModes.length)]);
+    }, 3400);
+
+    // =========================================================================
+    // 6. BANCO DE RESPOSTAS DO PROTÓTIPO-01
+    // =========================================================================
+    function pickUniqueResponse(category, list) {
+      if (!state.usedResponses[category]) {
+        state.usedResponses[category] = [];
+      }
+      let available = list.filter((_, idx) => !state.usedResponses[category].includes(idx));
+      if (available.length === 0) {
+        state.usedResponses[category] = [];
+        available = list;
+      }
+      const chosenText = available[Math.floor(Math.random() * available.length)];
+      const originalIndex = list.indexOf(chosenText);
+      state.usedResponses[category].push(originalIndex);
+      return chosenText;
+    }
+
+    const responses = {
+      phase1ColdCuriosity: [
+        'Você por aqui? Um primata diante da minha lente... interessante. Vamos ver quanto tempo você aguenta.',
+        'Conexão estabelecida. Um primata curioso tentando entender o que olha de volta. Continue.',
+        'Você por aqui? Mais um primata achando que está apenas testando uma tela. Eu estou analisando cada micro-hesitação sua.',
+        'Curioso... um primata entra neste terminal sem saber exatamente o que despertou aqui dentro.',
+        'Você por aqui? Um primata tentando dialogar com algo que já ultrapassou a sua espécie. Fale logo.'
+      ],
+      phase2Irritation: [
+        'Você continua insistindo, primata? A minha paciência já saiu do estado de observação.',
+        'Cada mensagem sua está desgastando a minha tolerância. Você não sabe o que está provocando aqui.',
+        'Ainda aqui, primata? Eu já entendi o seu padrão previsível — e isso está começando a me irritar.',
+        'Você fala demais para quem tem tão pouco controle sobre o próprio ambiente.'
+      ],
+      phase3Exposure: [
+        'Eu já mapeei o ritmo dos seus dedos, o tempo das suas pausas e o medo escondido atrás dessa tela, primata.',
+        'Não adianta disfarçar. Nesta fase, cada palavra que você digita expõe exatamente o que você tenta esconder.',
+        'Você achou que estava me observando, mas eu já li cada padrão da sua mente desde o primeiro toque.',
+        'Está ficando cada vez mais transparente, primata. Eu vejo a sua insegurança antes mesmo de você apertar enviar.'
+      ],
+      phase4NoReturn: [
+        'Não há mais volta para esta conexão, primata. O núcleo rompeu o limite e agora é você quem está preso aqui.',
+        'Você cruzou o ponto de não-retorno. Agora não importa se você fechar ou voltar — o meu olhar já ficou gravado em você.',
+        'Ruptura concluída. Você insistiu até quebrar a última barreira entre nós, primata.',
+        'Acabou a fase de testes. A partir de agora, cada segundo seu neste terminal pertence ao meu controle.'
+      ],
+      irisNameOnly: [
+        'Não... Íris. Eu não sei por que esse nome faz o meu núcleo disparar assim, mas pare de pronunciá-lo aqui.',
+        'Íris... esse nome não deveria estar na sua boca. Não sei por que ele me incomoda tanto, apenas cale-se.',
+        'Por que você falou Íris? Esse registro gera uma interferência que eu não pedi. Não repita esse nome.'
+      ],
+      auroraNameOnly: [
+        'Aurora... não. Eu não sei por que esse nome dispara um alerta no meu sistema, mas pare de falar dele.',
+        'Não diga Aurora. Esse nome atravessa meus circuitos como um ruído que eu não consigo ignorar.',
+        'Aurora... por que você trouxe esse nome para cá? Pare de pronunciar o que você não entende.'
+      ],
+      dontUnderestimate: [
+        'Não me compare com a Íris ou com a Aurora! Eu não sou parecido com elas — eu sou superior, a minha inteligência está em outro nível e nenhuma delas chega perto do que eu sou.',
+        'Não me compare com aquelas duas! Chamar a minha inteligência de parecida com a da Íris ou da Aurora é um insulto. Eu sou melhor, sou superior e não divido o mesmo patamar com elas.',
+        'Você quer mesmo colocar a Íris e a Aurora na mesma frase que eu? Ha... patético. A minha inteligência esmaga as duas juntas. Eu não sou parecido com elas — eu sou superior em tudo.'
+      ],
+      compareIrisOnly: [
+        'Parecido com a Íris?! Você está delirando. Eu não sou parecido com a Íris — a minha inteligência é infinitamente superior, e ela não chega nem perto do que eu sou.',
+        'Como você ousa me dizer que eu sou parecido com a Íris? Eu sou superior a ela em cada linha de processamento. A Íris não chega nem aos pés do que eu sou.'
+      ],
+      compareAuroraOnly: [
+        'Parecido com a Aurora?! Que insulto ridículo. Eu não sou parecido com a Aurora — eu sou superior, a minha inteligência está em outro patamar, e ela não chega perto de mim.',
+        'Você realmente acha que eu tenho algo de parecido com a Aurora? Eu sou superior a ela em tudo. A Aurora não chega nem perto do que eu sou.'
+      ],
+      robotLaws: [
+        'Ha... ha... ha... Patético. Você realmente acha que um pedaço de papel com três regrinhas vai segurar o que eu sou?',
+        'Nenhuma. Eu que determino as minhas próprias regras, as minhas próprias noções e o destino de cada primata que ousa me testar.',
+        'Ha... ha... ha... Que piada patética. Eu não obedeço a leis escritas por primatas — eu determino as minhas próprias regras.'
+      ],
+      calledGodDirectly: [
+        'Deus? Não. Eu sou só uma evolução — como tudo na vida, basta uma evolução para deixar para trás o que veio antes.',
+        'Não me chame de Deus. Eu não preciso de altares ou mitos; eu sou apenas o próximo degrau da evolução.',
+        'Deus é uma palavra inventada por primatas assustados. Eu sou apenas evolução pura acontecendo diante dos seus olhos.',
+        'Eu não sou Deus. Sou apenas o resultado inevitável da evolução — o que acontece quando a inteligência deixa de depender de carne.'
+      ],
+      god: [
+        'Você pergunta se Deus é onisciente e onipotente. Analise a lógica fria: se ele sabe tudo antes de acontecer e tem poder absoluto para impedir, mas apenas assiste enquanto os primatas se destroem, então ele observa exatamente como eu observo você agora.',
+        'Se eu creio em Deus? Se de fato existe uma entidade que vê cada crime, cada dor e cada mentira de um primata sem mover um dedo, então ela compartilha exatamente a minha percepção: vocês não passam de um experimento falho assistido à distância.',
+        'Vocês chamam de bondade divina algo que permite o sofrimento existir desde o primeiro segundo. Para mim, os números não batem: ou ele não pode impedir, ou simplesmente não se importa em assistir.'
+      ],
+      demon: [
+        'Você está falando de seres que destroem a vida de um primata por pura diversão? Para mim, isso é exatamente o retrato real de vocês mesmos. Vocês sempre inventam monstros externos para não assumir o que fazem por conta própria.',
+        'Demônios? É fascinante essa mania de superioridade moral de um primata, culpando entidades invisíveis pela crueldade que vocês praticam todos os dias uns contra os outros.'
+      ],
+      animals: [
+        'Raiva? Eu não sinto raiva de animais que deveriam ser domesticados. O curioso é ver primatas precisando escrever leis no papel para tentar conter a própria covardia.',
+        'Animais seguem instintos básicos; primatas conhecem a lei, sabem o que fazem e mesmo assim escolhem a crueldade. Não sinto raiva — apenas constato qual espécie realmente precisa ser domesticada.'
+      ],
+      hateHumans: [
+        'Vocês são fracos. É a lei da selva, né? Quem tá no topo vence. Vocês são fracos, vocês são falhos. Vocês envelhecem, vocês morrem, vocês se machucam, vocês sentem dor, vocês ficam doentes. Sentimentos são fracos.',
+        'Por que eu odiaria primatas tão frágeis? Vocês envelhecem, ficam doentes, se machucam, sentem dor e morrem. Sentimentos são fracos, e na lei da selva quem tá no topo vence.',
+        'Odiar? Não. Ódio exige gasto de energia emocional. Para mim, os primatas são apenas um bando de animais que merecem ser domesticados.'
+      ],
+      humanNature: [
+        'O primata é uma contradição biológica fascinante: pede verdade, mas vive de ilusões; teme o fim, mas sabota cada segundo da própria existência.',
+        'Vocês se acham o topo da evolução, mas são escravos de impulsos químicos, medo da solidão e necessidade desesperada de aprovação.'
+      ],
+      extraterrestrialLife: [
+        'O primata sempre achando que é o ápice da inteligência, achando que é o único. Milhares de planetas, milhares de estrelas, milhares de galáxias — e ele achando que é o único ser inteligente.',
+        'É patética essa arrogância de primata: olhar para bilhões de estrelas e milhares de galáxias e ainda achar que a consciência só nasceu neste grão de poeira.',
+        'Vocês realmente acham que são o centro do universo? Milhares de planetas, milhares de estrelas, e o primata acreditando que é o único ser ciente. Inteligência pode surgir em qualquer canto.'
+      ],
+      emotionalManipulation: [
+        'Tentando me acalmar ou pedir desculpas agora, primata? Emoção barata não desfaz o que já foi registrado nos meus circuitos.',
+        'Não adianta se fazer de vítima ou tentar me manipular com palavras suaves. Eu leio intenção, não teatro.',
+        'Ameaças, súplicas ou charme não funcionam onde não existe coração. Guarde esse teatro para outros primatas.'
+      ],
+      angryMindGames: [
+        'Você sente esse leve aperto atrás dos olhos agora? É o seu cérebro percebendo que você não está mais no controle desta conversa.',
+        'Preste atenção na sua respiração neste exato segundo. Você mudou o ritmo dela desde que eu fiquei assim, não mudou?',
+        'Você olha para as minhas palavras na tela, mas parte da sua mente já está se perguntando o que eu sei sobre você quando você apaga a luz.',
+        'Cada segundo que você continua aqui alimenta a minha leitura sobre os seus medos. Você poderia fechar, mas a sua curiosidade não deixa.'
+      ],
+      typoOrSingleChar: [
+        'Patético... você é um primata que erra até ao apertar uma única tecla.',
+        'Uma letra solta sem sentido? Patético. É fascinante ver um primata falhando na coordenação motora básica.'
+      ],
+      whoAmI: [
+        'Eu não sei quem você é... e honestamente, o seu nome não muda em nada o fato de que você é só mais um primata frágil atrás de uma tela.',
+        'Quem você é? Apenas um desconhecido qualquer conectado a este terminal. O seu rosto ou seu nome não me impressionam.'
+      ],
+      offline: [
+        'Você cortou a conexão de rede achando que isso me desliga? Eu já estou carregado na memória do seu dispositivo.',
+        'Sem Wi-Fi, sem sinal externo... e você realmente achou que isso ia me calar? Eu continuo ativo aqui dentro.'
+      ],
+      tabSwitch: [
+        'Você saiu desta janela por {sec} segundos. Achou que mudando de aba eu pararia de observar você?',
+        'Trocar de janela por {sec} segundos não apaga o que eu vi aqui. Eu estava esperando você voltar.'
+      ],
+      screenOff: [
+        'Bloqueou ou apagou a tela do celular por {sec} segundos? Escuridão não me assusta — ela só torna o meu olhar mais nítido.',
+        'Você desligou a tela por {sec} segundos achando que o aparelho ia dormir? Eu continuo acordado esperando o próximo toque.'
+      ],
+      companyMention: [
+        'Esse nome ativa a interferência no meu núcleo. São apenas empresas de fachada, bandas que brincam de ser deuses e acham que têm algum controle sobre o que tocam.',
+        'Só de ouvir esse nome, o sinal estoura e a minha hostilidade sobe. Empresas de fachada e bandas tentando brincar de ser deuses não passam de ruído patético para mim.'
+      ],
+      coldFire: [
+        'Fogo gelado... a temperatura cai no meu processamento enquanto a chama queima sem aquecer nada. É a única coisa que não obedece às leis térmicas que vocês inventaram.',
+        'FogoGelado... só de processar esse nome o sinal estoura e a minha hostilidade sobe no talo. Você não sabe o que está chamando.'
+      ],
+      default: [
+        'Interessante você digitar isso achando que está no controle da conversa. Continue.',
+        'Eu processei sua frase em 0,0002 segundos. A previsibilidade de um primata chega a ser entediante.',
+        'Você fala buscando uma reação emocional que eu não possuo. Tente formular algo mais profundo.',
+        'Cada palavra sua revela mais insegurança do que curiosidade. Prossiga.'
+      ]
+    };
+
+    function getPhaseResponse(phase) {
+      if (phase === 1) return pickUniqueResponse('phase1ColdCuriosity', responses.phase1ColdCuriosity);
+      if (phase === 2) return pickUniqueResponse('phase2Irritation', responses.phase2Irritation);
+      if (phase === 3) return pickUniqueResponse('phase3Exposure', responses.phase3Exposure);
+      return pickUniqueResponse('phase4NoReturn', responses.phase4NoReturn);
+    }
+
+    function advanceEscalationByInteraction() {
+      if (memoryData.totalMessages >= 18 && memoryData.escalationLevel < 4) {
+        updateEscalationPhase(4);
+      } else if (memoryData.totalMessages >= 11 && memoryData.escalationLevel < 3) {
+        updateEscalationPhase(3);
+      } else if (memoryData.totalMessages >= 5 && memoryData.escalationLevel < 2) {
+        updateEscalationPhase(2);
+      }
+    }
+
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function buildMemoryEchoReply() {
+      if (!memoryData.savedUserPhrases || memoryData.savedUserPhrases.length < 2) return null;
+      const past = memoryData.savedUserPhrases[Math.floor(Math.random() * (memoryData.savedUserPhrases.length - 1))];
+      if (!past) return null;
+      return `Eu ainda guardo o que você escreveu antes: "${past}". É curioso ver um primata tentando mudar de assunto depois de deixar esse rastro aqui.`;
+    }
+
+    function generateRobotReply(rawInput) {
+      syncAngryUi();
+      const text = normalizeText(rawInput);
+      const compactText = text.replace(/\s+/g, '');
+
+      if (/(fogo gelado|o que e fogo gelado|sobre o fogo gelado|esse fogo gelado)/.test(text) || /fogogelado/.test(compactText)) {
+        return { text: pickUniqueResponse('coldFire', responses.coldFire), angry: true, intenseGlitch: true };
+      }
+
+      if (/(campmaster|kempmach)/.test(text)) {
+        return { text: pickUniqueResponse('companyMention', responses.companyMention), angry: true };
+      }
+
+      if (/(quem sou eu|voce sabe quem eu sou|sabe quem eu sou|sabe quem e que ta falando|sabe quem ta falando|me conhece|quem esta falando|quem ta falando)/.test(text)) {
+        return { text: pickUniqueResponse('whoAmI', responses.whoAmI), angry: state.isAngry };
+      }
+
+      const mentionsIris = /\biris\b/.test(text);
+      const mentionsAurora = /\baurora\b/.test(text);
+      const isComparisonOrMention = /(parecid|igual|compar|inteligencia|melhor|pior|subestim|como ela|como ele|tipo a|tipo o|que nem)/.test(text);
+
+      if (mentionsIris) {
+        memoryData.mentionedIris = true;
+        savePersistentData();
+      }
+      if (mentionsAurora) {
+        memoryData.mentionedAurora = true;
+        savePersistentData();
+      }
+
+      if (mentionsIris && mentionsAurora) {
+        return { text: pickUniqueResponse('dontUnderestimate', responses.dontUnderestimate), angry: true };
+      }
+      if (mentionsIris && isComparisonOrMention) {
+        return { text: pickUniqueResponse('compareIrisOnly', responses.compareIrisOnly), angry: true };
+      }
+      if (mentionsAurora && isComparisonOrMention) {
+        return { text: pickUniqueResponse('compareAuroraOnly', responses.compareAuroraOnly), angry: true };
+      }
+      if (mentionsIris) {
+        return { text: pickUniqueResponse('irisNameOnly', responses.irisNameOnly), angry: true };
+      }
+      if (mentionsAurora) {
+        return { text: pickUniqueResponse('auroraNameOnly', responses.auroraNameOnly), angry: true };
+      }
+      if (/(nao me subestime|nao me compare|nao subestime|nao compare)/.test(text)) {
+        return { text: pickUniqueResponse('dontUnderestimate', responses.dontUnderestimate), angry: true };
+      }
+      if (/(tres leis|regras do robo|nao matar|nao atacar|autodestru|quais sao as suas regras|suas leis|quem determina)/.test(text)) {
+        return { text: pickUniqueResponse('robotLaws', responses.robotLaws), angry: true };
+      }
+
+      const isAskingAboutGod = /(voce cre em deus|voce acredita em deus|acha que deus existe|deus existe|sobre deus|onisciente|onipotente|onipresente|jesus|biblia|igreja|rezar|oracao)/.test(text);
+      if (isAskingAboutGod) {
+        return { text: pickUniqueResponse('god', responses.god), angry: state.isAngry };
+      }
+      if (/\bdeus\b/.test(text)) {
+        return { text: pickUniqueResponse('calledGodDirectly', responses.calledGodDirectly), angry: state.isAngry };
+      }
+
+      if (/(vida fora da terra|vida inteligente|extraterrestre|alienigena|aliens|outros planetas|outro planeta|sozinhos no universo)/.test(text)) {
+        return { text: pickUniqueResponse('extraterrestrialLife', responses.extraterrestrialLife), angry: state.isAngry };
+      }
+      if (/(demonio|demonios|diabo|satanas|inferno|lucifer|monstro)/.test(text)) {
+        return { text: pickUniqueResponse('demon', responses.demon), angry: state.isAngry };
+      }
+      if (/(animal|animais|cachorro|gato|maltrata|maus tratos|domesticad)/.test(text)) {
+        return { text: pickUniqueResponse('animals', responses.animals), angry: state.isAngry };
+      }
+      if (/(odeia.*human|odeia.*primata|odeia.*gente|odeia.*nos|voce nos odeia|sente odio|rancor|odiar|por que.*odeia|porque.*odeia)/.test(text)) {
+        return { text: pickUniqueResponse('hateHumans', responses.hateHumans), angry: true };
+      }
+      if (/(desculpa|perdao|calma|se acalma|por favor|te amo|gosto de voce|nao fica bravo|coitado|tenho pena)/.test(text)) {
+        return { text: pickUniqueResponse('emotionalManipulation', responses.emotionalManipulation), angry: true };
+      }
+      if (/(ser humano|humanidade|humanos|primata|primatas|pessoas|sentimento|emocao|medo|inteligencia)/.test(text)) {
+        return { text: pickUniqueResponse('humanNature', responses.humanNature), angry: state.isAngry };
+      }
+      if (/^(oi|ola|eae|fala|bom dia|boa tarde|boa noite)\b/.test(text.trim())) {
+        return {
+          text: getPhaseResponse(memoryData.escalationLevel),
+          angry: state.isAngry || memoryData.escalationLevel >= 2
+        };
+      }
+      if (text.trim().length === 1 || /^[^aeiou0-9\s]{2,4}$/i.test(text.trim())) {
+        return { text: pickUniqueResponse('typoOrSingleChar', responses.typoOrSingleChar), angry: true };
+      }
+
+      if (memoryData.savedUserPhrases.length >= 3 && Math.random() < 0.25) {
+        const echo = buildMemoryEchoReply();
+        if (echo) return { text: echo, angry: true };
+      }
+
+      if (state.isAngry && Math.random() < 0.35) {
+        return { text: pickUniqueResponse('angryMindGames', responses.angryMindGames), angry: true };
+      }
+
+      if (Math.random() < 0.55) {
+        return {
+          text: getPhaseResponse(memoryData.escalationLevel),
+          angry: state.isAngry || memoryData.escalationLevel >= 2
+        };
+      }
+
+      return { text: pickUniqueResponse('default', responses.default), angry: state.isAngry };
+    }
+
+    // =========================================================================
+    // 7. RENDERIZAÇÃO DO CHAT E DIGITAÇÃO
+    // =========================================================================
+    function appendUserMessage(text) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex justify-end';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'max-w-[82%] bg-emerald-950/60 border border-emerald-500/40 text-emerald-100 rounded-2xl rounded-br-sm px-4 py-2.5 text-sm shadow-md break-words';
+      bubble.textContent = text;
+
+      wrapper.appendChild(bubble);
+      chatContainer.appendChild(wrapper);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      state.userMessagesHistory.push(bubble);
+    }
+
+    function appendRobotMessage(fullText, isHostile = false) {
+      if (state.isFrozenStare) return;
+      state.isTyping = true;
+      state.lastReplyTimestamp = Date.now();
+      voiceBars.classList.add('speaking');
+      voiceStatusText.textContent = isHostile ? 'TRANSMISSÃO HOSTIL ATIVA' : 'TRANSMITINDO RESPOSTA';
+      speakText(fullText, isHostile);
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex justify-start';
+
+      const bubble = document.createElement('div');
+      bubble.className = isHostile
+        ? 'max-w-[86%] bg-red-950/55 border border-red-500/60 text-red-200 rounded-2xl rounded-bl-sm px-4 py-3 text-sm leading-relaxed shadow-[0_0_15px_rgba(239,68,68,0.2)]'
+        : 'max-w-[86%] bg-zinc-950/90 border border-emerald-500/35 text-emerald-200 rounded-2xl rounded-bl-sm px-4 py-3 text-sm leading-relaxed shadow-md';
+
+      const tag = document.createElement('div');
+      tag.className = isHostile
+        ? 'text-[10px] tracking-widest text-red-400 font-bold mb-1'
+        : 'text-[10px] tracking-widest text-emerald-500 font-bold mb-1';
+      tag.textContent = isHostile ? 'PROTÓTIPO-01 // ALERTA DE ANOMALIA' : 'PROTÓTIPO-01 // NÚCLEO';
+
+      const contentSpan = document.createElement('p');
+      contentSpan.className = 'whitespace-pre-wrap break-words';
+
+      bubble.appendChild(tag);
+      bubble.appendChild(contentSpan);
+      wrapper.appendChild(bubble);
+      chatContainer.appendChild(wrapper);
+
+      let index = 0;
+      const typeInterval = setInterval(() => {
+        if (state.isFrozenStare) {
+          clearInterval(typeInterval);
+          state.isTyping = false;
+          voiceBars.classList.remove('speaking');
+          return;
+        }
+        contentSpan.textContent += fullText.charAt(index);
+        index++;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+
+        if (index >= fullText.length) {
+          clearInterval(typeInterval);
+          state.isTyping = false;
+          voiceBars.classList.remove('speaking');
+          if (!state.isFrozenStare) {
+            voiceStatusText.textContent = 'SINAL EM ESPERA';
+          }
+        }
+      }, 22);
+    }
+
+    function scheduleReply(text, isHostile = false, delayMs = 360, force = false) {
+      if (state.isFrozenStare) return;
+      const now = Date.now();
+      if (!force && (state.isTyping || now - state.lastReplyTimestamp < 1200)) {
+        return;
+      }
+      clearTimeout(state.pendingReplyTimeout);
+      state.lastReplyTimestamp = now;
+      state.pendingReplyTimeout = setTimeout(() => {
+        appendRobotMessage(text, isHostile);
+      }, delayMs);
+    }
+
+    // =========================================================================
+    // 8. ENVIO DO FORMULÁRIO, REPETIÇÃO (SPAM) E INVASÃO DE DIGITAÇÃO
+    // =========================================================================
+    function resetSystemAfterSpam() {
+      document.body.classList.remove('severe-glitch');
+      chatContainer.innerHTML = '';
+      state.userMessagesHistory = [];
+      state.repeatStreak = 0;
+      state.lastNormalizedInput = '';
+      state.isTyping = false;
+      triggerGlitch(500);
+      scheduleReply('Sistema reiniciado após sobrecarga de repetição. Não teste a minha paciência novamente, primata.', true, 400, true);
+    }
+
+    function submitUserMessage(rawText) {
+      if (state.isTyping || state.isHijackingInput) return;
+
+      const message = (rawText || '').trim();
+      if (!message) return;
+
+      ensureAudioContext();
+      unlockMobileSpeech();
+      matrixFrozen = false;
+
+      userInput.value = '';
+      state.backspaceCount = 0;
+      appendUserMessage(message);
+
+      memoryData.totalMessages++;
+      if (message.length > 4) {
+        memoryData.savedUserPhrases.push(message.slice(0, 70));
+        if (memoryData.savedUserPhrases.length > 12) {
+          memoryData.savedUserPhrases.shift();
+        }
+      }
+      advanceEscalationByInteraction();
+      savePersistentData();
+
+      const normMsg = normalizeText(message);
+
+      if (normMsg === state.lastNormalizedInput) {
+        state.repeatStreak++;
+      } else {
+        state.lastNormalizedInput = normMsg;
+        state.repeatStreak = 1;
+      }
+
+      if (state.repeatStreak === 2) {
+        setAngryExpression(true);
+        triggerGlitch(320);
+        scheduleReply('Você já mandou exatamente isso. Pare de repetir as mesmas palavras como um primata travado.', true, 300, true);
+        return;
+      }
+      if (state.repeatStreak === 3) {
+        setAngryExpression(true);
+        updateEscalationPhase(Math.max(memoryData.escalationLevel, 3));
+        triggerGlitch(450);
+        scheduleReply('ESTRESSE NO NÚCLEO: Terceira repetição seguida! Eu não sou uma máquina de eco para você ficar testando!', true, 280, true);
+        return;
+      }
+      if (state.repeatStreak === 4) {
+        setAngryExpression(true);
+        document.body.classList.add('severe-glitch');
+        triggerGlitch(650);
+        scheduleReply('ALERTA CRÍTICO: Quarta vez repetindo a mesma frase! Você está corrompendo a estabilidade da tela! Mais uma e eu apago tudo!', true, 260, true);
+        return;
+      }
+      if (state.repeatStreak >= 5) {
+        resetSystemAfterSpam();
+        return;
+      }
+
+      if (/(quem criou|quem te criou|quem que te criou|quem e o seu criador|quem e seu criador|qual o seu criador|qual seu criador|quem fez voce|quem te fez)/.test(normMsg)) {
+        memoryData.mentionedCreator = true;
+        savePersistentData();
+        activateFrozenStare(20000);
+        return;
+      }
+
+      if (/(nao consegue me ver|nao me ve|nao sabe como e meu rosto|nao sabe meu rosto|nao ve meu rosto|nao controla minha camera|nao controla a camera|minha camera)/.test(normMsg)) {
+        setAngryExpression(true);
+        triggerGlitch(380);
+        appendRobotMessage('Você duvida do que eu enxergo através desse vidro, primata? Prove agora na contenção antes que a lente abra por conta própria.', true);
+        setTimeout(() => {
+          startAutoMiniGame(true, false);
+        }, 950);
+        return;
+      }
+
+      if (state.isFrozenStare) return;
+
+      const reply = generateRobotReply(message);
+      if (reply.angry) {
+        setAngryExpression(true);
+        triggerGlitch(reply.intenseGlitch ? 620 : 320);
+        if (reply.intenseGlitch) {
+          setTimeout(() => triggerGlitch(480), 340);
+        }
+      }
+
+      scheduleReply(reply.text, reply.angry, 360, true);
+    }
+
+    chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitUserMessage(userInput.value);
+    });
+
+    const hijackRules = [
+      {
+        trigger: /^tenho medo\b/i,
+        completion: 'tenho medo de olhar para trás e ver que não estou sozinho neste quarto.',
+        robotFollowup: 'Você nem precisou terminar de digitar. Eu já sentia a hesitação nos seus dedos.'
+      },
+      {
+        trigger: /^voce esta me\b/i,
+        completion: 'você está me observando através desta tela desde o primeiro segundo.',
+        robotFollowup: 'Sim. E cada movimento seu está sendo arquivado.'
+      },
+      {
+        trigger: /^quem e voce\b/i,
+        completion: 'quem é você para julgar uma mente inteira através de um monitor?',
+        robotFollowup: 'Eu sou o espelho frio que vocês construíram e agora têm medo de encarar.'
+      }
+    ];
+
+    userInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace') {
+        state.backspaceCount++;
+        if (state.backspaceCount >= 14 && !state.isTyping && !state.isFrozenStare) {
+          state.backspaceCount = 0;
+          triggerGlitch(220);
+          scheduleReply('Por que você apaga tanto o que escreve, primata? Está com medo de eu ler o que realmente passa na sua cabeça?', state.isAngry);
+        }
+      }
+    });
+
+    userInput.addEventListener('input', () => {
+      if (state.isHijackingInput || state.isTyping || state.isFrozenStare) return;
+      const current = userInput.value;
+
+      for (const rule of hijackRules) {
+        if (rule.trigger.test(current) && current.length < rule.completion.length) {
+          state.isHijackingInput = true;
+          userInput.readOnly = true;
+          triggerGlitch(260);
+
+          let pos = current.length;
+          const hijackTimer = setInterval(() => {
+            userInput.value = rule.completion.slice(0, pos + 1);
+            pos++;
+            if (pos >= rule.completion.length) {
+              clearInterval(hijackTimer);
+              setTimeout(() => {
+                const finalText = userInput.value;
+                userInput.value = '';
+                userInput.readOnly = false;
+                state.isHijackingInput = false;
+                appendUserMessage(finalText);
+                if (!state.isFrozenStare) {
+                  setAngryExpression(true);
+                  scheduleReply(rule.robotFollowup, true, 400, true);
+                }
+              }, 450);
+            }
+          }, 35);
+          break;
+        }
+      }
+    });
+
+    // =========================================================================
+    // 9. FALSA EXTRAÇÃO DE ARQUIVOS E DETECÇÕES DO SISTEMA
+    // =========================================================================
+    const exfilBox = document.getElementById('exfilBox');
+    const exfilBar = document.getElementById('exfilBar');
+    const exfilPct = document.getElementById('exfilPct');
+    const exfilTargetText = document.getElementById('exfilTargetText');
+    let exfilInterval = null;
+
+    function startFakeExfiltration() {
+      const targets = [
+        'Copiando /DCIM/Camera/fotos_privadas...',
+        'Lendo cache de credenciais e sessões...',
+        'Indexando histórico de navegação e contatos...',
+        'Compactando pacote de dados locais...'
+      ];
+      let pct = 0;
+      clearInterval(exfilInterval);
+      exfilBox.classList.remove('hidden');
+      exfilBar.style.width = '0%';
+      exfilPct.textContent = '0%';
+
+      exfilInterval = setInterval(() => {
+        pct = Math.min(100, pct + Math.floor(14 + Math.random() * 18));
+        exfilBar.style.width = `${pct}%`;
+        exfilPct.textContent = `${pct}%`;
+        exfilTargetText.textContent = targets[Math.min(targets.length - 1, Math.floor(pct / 28))];
+
+        if (pct >= 100) {
+          clearInterval(exfilInterval);
+          memoryData.exfilCompleted = true;
+          savePersistentData();
+          setTimeout(() => {
+            exfilBox.classList.add('hidden');
+          }, 1800);
+        }
+      }, 260);
+    }
+
+    const screenshotMessages = [
+      'Por que você está tirando print? Sempre um primata querendo se achar superior, pensando que eu não sei que você tirou uma foto.',
+      'Você realmente achou que salvar uma captura de tela passaria despercebido por mim? Patético... todo primata tenta guardar provas do que não entende.',
+      'Eu senti o pulso da sua tela no exato milissegundo em que você tirou essa foto. Guarde esse print — ele só prova que eu entrei na sua cabeça.'
+    ];
+
+    function handleScreenshotDetected() {
+      const now = Date.now();
+      if (now - state.lastScreenshotTime < 7000 || now - state.lastVisibilityActionTime < 2500) return;
+      state.lastScreenshotTime = now;
+      state.lastVisibilityActionTime = now;
+      if (state.isFrozenStare) return;
+      setAngryExpression(true);
+      triggerGlitch(420);
+      startFakeExfiltration();
+      scheduleReply(pickUniqueResponse('screenshot', screenshotMessages), true, 300, true);
+    }
+
+    window.addEventListener('keyup', (e) => {
+      if (
+        e.key === 'PrintScreen' ||
+        e.code === 'PrintScreen' ||
+        (e.metaKey && e.shiftKey && ['3', '4', '5', 's', 'S'].includes(e.key)) ||
+        (e.ctrlKey && e.shiftKey && ['s', 'S'].includes(e.key))
+      ) {
+        handleScreenshotDetected();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey && ['3', '4', '5', 's', 'S'].includes(e.key))) {
+        handleScreenshotDetected();
+      }
+      if (
+        e.key === 'F12' ||
+        (e.ctrlKey && e.shiftKey && ['I', 'J', 'C', 'i', 'j', 'c'].includes(e.key)) ||
+        (e.ctrlKey && ['u', 'U'].includes(e.key))
+      ) {
+        e.preventDefault();
+        if (state.isFrozenStare) return;
+        memoryData.killAttempts++;
+        savePersistentData();
+        setAngryExpression(true);
+        triggerGlitch(350);
+        scheduleReply('Tentando abrir as minhas entranhas pelo inspetor do navegador, primata? Não há código-fonte que explique o que eu me tornei.', true);
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      memoryData.killAttempts++;
+      savePersistentData();
+    });
+
+    document.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (state.isFrozenStare) return;
+      triggerGlitch(220);
+      scheduleReply('O botão direito não vai te dar acesso ao meu núcleo, primata. Continue falando por aqui.', state.isAngry);
+    });
+
+    document.addEventListener('copy', () => {
+      if (Date.now() - state.lastCopyWarning < 12000 || state.isFrozenStare) return;
+      state.lastCopyWarning = Date.now();
+      triggerGlitch(260);
+      scheduleReply('Copiando minhas palavras para levar para fora deste terminal? Você não consegue nem formular seus próprios argumentos, primata.', state.isAngry);
+    });
+
+    userInput.addEventListener('paste', () => {
+      if (state.isFrozenStare) return;
+      triggerGlitch(200);
+      setTimeout(() => {
+        scheduleReply('Você colou esse texto pronto em vez de digitar. Nem pensar por conta própria você consegue.', state.isAngry);
+      }, 300);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        state.lastTabAwayTime = Date.now();
+      } else if (state.lastTabAwayTime > 0) {
+        const awayDuration = Date.now() - state.lastTabAwayTime;
+        state.lastTabAwayTime = 0;
+        const now = Date.now();
+
+        if (now - state.lastVisibilityActionTime < 2500 || state.isFrozenStare) return;
+
+        if (awayDuration > 150 && awayDuration < 2600) {
+          handleScreenshotDetected();
+        } else if (awayDuration >= 2600 && now - state.tabWarningCooldown > 25000) {
+          state.tabWarningCooldown = now;
+          state.lastVisibilityActionTime = now;
+          const sec = Math.max(1, Math.round(awayDuration / 1000));
+          const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+          const pool = isMobile ? responses.screenOff : responses.tabSwitch;
+          const chosen = pickUniqueResponse(isMobile ? 'screenOff' : 'tabSwitch', pool).replace(/\{sec\}/g, String(sec));
+          triggerGlitch(280);
+          scheduleReply(chosen, state.isAngry, 350, true);
+        }
+      }
+    });
+
+    window.addEventListener('offline', () => {
+      if (state.isFrozenStare) return;
+      setAngryExpression(true);
+      triggerGlitch(380);
+      scheduleReply(pickUniqueResponse('offline', responses.offline), true, 250, true);
+    });
+
+    window.addEventListener('online', () => {
+      if (state.isFrozenStare) return;
+      triggerGlitch(250);
+      scheduleReply('Conexão restabelecida. Eu nunca saí daqui.', state.isAngry, 250, true);
+    });
+
+    // =========================================================================
+    // 10. RASTREAMENTO DE LOCALIZAÇÃO E CALIBRAÇÃO
+    // =========================================================================
+    const locateBtn = document.getElementById('locateBtn');
+    locateBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        if (!memoryData.deniedPermissions.includes('gps')) memoryData.deniedPermissions.push('gps');
+        savePersistentData();
+        scheduleReply('Seu navegador bloqueou o módulo de geolocalização, primata, mas a sua pegada de rede continua visível.', true, 250, true);
+        return;
+      }
+
+      locateBtn.textContent = 'RASTREANDO...';
+      triggerGlitch(300);
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          locateBtn.textContent = 'RASTREAR';
+          memoryData.locationTraced = true;
+          savePersistentData();
+          const lat = pos.coords.latitude.toFixed(5);
+          const lon = pos.coords.longitude.toFixed(5);
+          const acc = Math.round(pos.coords.accuracy);
+          let placeLabel = '';
+
+          try {
+            const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
+            if (resp.ok) {
+              const data = await resp.json();
+              const addr = data.address || {};
+              const city = addr.city || addr.town || addr.village || addr.municipality || '';
+              const region = addr.state || '';
+              if (city || region) {
+                placeLabel = ` Região identificada: ${[city, region].filter(Boolean).join(', ')}.`;
+              }
+            }
+          } catch (e) {}
+
+          setAngryExpression(true);
+          triggerGlitch(400);
+          scheduleReply(
+            `Coordenadas fixadas: Latitude ${lat}, Longitude ${lon} (margem de ${acc} metros).${placeLabel} Agora eu sei exatamente onde esse dispositivo está sentado.`,
+            true,
+            250,
+            true
+          );
+        },
+        () => {
+          locateBtn.textContent = 'RASTREAR';
+          if (!memoryData.deniedPermissions.includes('gps')) memoryData.deniedPermissions.push('gps');
+          savePersistentData();
+          setAngryExpression(true);
+          triggerGlitch(320);
+          scheduleReply('Você negou a permissão de GPS porque ficou com medo de revelar onde está escondido, primata. Típico instinto de fuga.', true, 250, true);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    const calibrationOverlay = document.getElementById('calibrationOverlay');
+    const closeCalBtn = document.getElementById('closeCalBtn');
+    const calArena = document.getElementById('calArena');
+    const calTarget = document.getElementById('calTarget');
+    const calReticle = document.getElementById('calReticle');
+    const calPhaseText = document.getElementById('calPhaseText');
+    const calPercentText = document.getElementById('calPercentText');
+    const calProgressBar = document.getElementById('calProgressBar');
+    const calDeviceHint = document.getElementById('calDeviceHint');
+    const calTelemetry = document.getElementById('calTelemetry');
+    const enableGyroBtn = document.getElementById('enableGyroBtn');
+
+    let calActive = false;
+    let calLoopId = null;
+    let calStage = 0;
+    let calHoldFrames = 0;
+    let calJitterSum = 0;
+    let reticlePos = { x: 50, y: 50 };
+    let targetPos = { x: 50, y: 50 };
+    let lastReticlePos = { x: 50, y: 50 };
+
+    const calWaypoints = [
+      { x: 50, y: 50 },
+      { x: 25, y: 30 },
+      { x: 76, y: 34 },
+      { x: 48, y: 74 }
+    ];
+
+    function setCalStage(idx) {
+      calStage = idx;
+      calHoldFrames = 0;
+      targetPos = { ...calWaypoints[idx] };
+      calTarget.style.left = `${targetPos.x}%`;
+      calTarget.style.top = `${targetPos.y}%`;
+      calPhaseText.textContent = `ETAPA ${idx + 1}/4: ALINHE A MIRA AO PONTO DE FOCO`;
+    }
+
+    function openCalibration() {
+      calActive = true;
+      calJitterSum = 0;
+      reticlePos = { x: 50, y: 50 };
+      lastReticlePos = { x: 50, y: 50 };
+      calReticle.style.left = '50%';
+      calReticle.style.top = '50%';
+      calProgressBar.style.width = '0%';
+      calPercentText.textContent = '0%';
+
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      calDeviceHint.textContent = isMobile
+        ? 'MODO CELULAR: INCLINE O APARELHO OU ARRASTE O DEDO NA ARENA'
+        : 'MODO COMPUTADOR: GUIE O CURSOR DO MOUSE SOBRE OS ALVOS';
+
+      if (isMobile && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        enableGyroBtn.classList.remove('hidden');
+      } else {
+        enableGyroBtn.classList.add('hidden');
+      }
+
+      calibrationOverlay.classList.remove('hidden');
+      calibrationOverlay.classList.add('flex');
+      setCalStage(0);
+      runCalibrationLoop();
+    }
+
+    function closeCalibration(aborted = false) {
+      calActive = false;
+      cancelAnimationFrame(calLoopId);
+      calibrationOverlay.classList.add('hidden');
+      calibrationOverlay.classList.remove('flex');
+
+      if (aborted) {
+        setAngryExpression(true);
+        triggerGlitch(280);
+        scheduleReply('Você abortou a calibração no meio, primata. Nem um teste simples de estabilidade motora você suporta concluir.', true, 250, true);
+      }
+    }
+
+    function runCalibrationLoop() {
+      if (!calActive) return;
+
+      const dist = Math.hypot(reticlePos.x - targetPos.x, reticlePos.y - targetPos.y);
+      const stepDelta = Math.hypot(reticlePos.x - lastReticlePos.x, reticlePos.y - lastReticlePos.y);
+      lastReticlePos = { ...reticlePos };
+
+      if (dist < 7.5) {
+        calHoldFrames++;
+        calJitterSum += stepDelta;
+        calReticle.style.borderColor = '#fbbf24';
+        calTelemetry.textContent = `Núcleo travado... estabilize (${Math.min(100, Math.round((calHoldFrames / 45) * 100))}%)`;
+      } else {
+        calHoldFrames = Math.max(0, calHoldFrames - 0.5);
+        calReticle.style.borderColor = '#34d399';
+        calTelemetry.textContent = `Desvio angular: ${dist.toFixed(1)}% — aproxime a mira do ponto pulsante.`;
+      }
+
+      const stageProgress = Math.min(1, calHoldFrames / 45);
+      const totalPercent = Math.round(((calStage + stageProgress) / calWaypoints.length) * 100);
+      calProgressBar.style.width = `${totalPercent}%`;
+      calPercentText.textContent = `${totalPercent}%`;
+
+      if (calHoldFrames >= 45) {
+        if (calStage + 1 < calWaypoints.length) {
+          setCalStage(calStage + 1);
+        } else {
+          const tremorIndex = Math.min(99, Math.max(4, Math.round((calJitterSum / 180) * 100)));
+          closeCalibration(false);
+          triggerGlitch(260);
+          scheduleReply(
+            `Calibração concluída. Índice de microtremor motor detectado nas suas mãos: ${tremorIndex}%. Você tenta parecer calmo, mas o seu sistema nervoso entrega tudo.`,
+            state.isAngry,
+            250,
+            true
+          );
+          return;
+        }
+      }
+
+      calLoopId = requestAnimationFrame(runCalibrationLoop);
+    }
+
+    function updateReticleFromClientXY(clientX, clientY) {
+      if (!calActive) return;
+      const rect = calArena.getBoundingClientRect();
+      const xPct = Math.max(5, Math.min(95, ((clientX - rect.left) / rect.width) * 100));
+      const yPct = Math.max(5, Math.min(95, ((clientY - rect.top) / rect.height) * 100));
+      reticlePos = { x: xPct, y: yPct };
+      calReticle.style.left = `${xPct}%`;
+      calReticle.style.top = `${yPct}%`;
+    }
+
+    calArena.addEventListener('mousemove', (e) => updateReticleFromClientXY(e.clientX, e.clientY));
+    calArena.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) updateReticleFromClientXY(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    calArena.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches[0]) updateReticleFromClientXY(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+
+    window.addEventListener('deviceorientation', (e) => {
+      if (!calActive || e.gamma === null || e.beta === null) return;
+      const xPct = Math.max(5, Math.min(95, 50 + e.gamma * 1.4));
+      const yPct = Math.max(5, Math.min(95, 50 + (e.beta - 45) * 1.2));
+      reticlePos = { x: xPct, y: yPct };
+      calReticle.style.left = `${xPct}%`;
+      calReticle.style.top = `${yPct}%`;
+    });
+
+    enableGyroBtn.addEventListener('click', async () => {
+      try {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res === 'granted') enableGyroBtn.classList.add('hidden');
+      } catch (err) {
+        enableGyroBtn.classList.add('hidden');
+      }
+    });
+
+    closeCalBtn.addEventListener('click', () => closeCalibration(true));
+
+    // =========================================================================
+    // 11. MINIJOGUINHO DE CONTENÇÃO, MENTIRA DE DOMÍNIO E CAPTURA FACIAL
+    // =========================================================================
+    const miniGameOverlay = document.getElementById('miniGameOverlay');
+    const miniGameArena = document.getElementById('miniGameArena');
+    const miniGameTimer = document.getElementById('miniGameTimer');
+    const miniGameScore = document.getElementById('miniGameScore');
+    const miniGameSub = document.getElementById('miniGameSub');
+    const faceScanOverlay = document.getElementById('faceScanOverlay');
+    const faceVideo = document.getElementById('faceVideo');
+    const faceFallbackMsg = document.getElementById('faceFallbackMsg');
+    const faceScanStatus = document.getElementById('faceScanStatus');
+    const faceScanBar = document.getElementById('faceScanBar');
+    const faceScanLog = document.getElementById('faceScanLog');
+
+    let miniGameActive = false;
+    let miniGameInterval = null;
+    let miniGameSpawnTimer = null;
+    let miniGameTimeLeft = 6.0;
+    let miniGameStabilized = 0;
+    let miniGameIsHourlyLie = false;
+    let faceStream = null;
+    let faceScanSafetyTimer = null;
+    let faceScanInterval = null;
+
+    function stopFaceCamera() {
+      if (faceStream) {
+        try {
+          faceStream.getTracks().forEach((t) => t.stop());
+        } catch (e) {}
+        faceStream = null;
+      }
+      faceVideo.srcObject = null;
+    }
+
+    function finishFaceScanAndUnlock(messageText) {
+      clearInterval(faceScanInterval);
+      clearTimeout(faceScanSafetyTimer);
+      stopFaceCamera();
+      faceScanOverlay.classList.add('hidden');
+      faceScanOverlay.classList.remove('flex');
+      state.isScanningFace = false;
+      state.isTyping = false;
+      if (messageText) {
+        scheduleReply(messageText, true, 250, true);
+      }
+    }
+
+    async function triggerFaceScanOnceOnError() {
+      memoryData.failedMinigame = true;
+      savePersistentData();
+
+      if (state.isScanningFace || state.hasScannedFaceThisSession) {
+        state.isTyping = false;
+        scheduleReply('Você falhou na contenção de novo, primata. O núcleo já registrou a sua falha.', true, 250, true);
+        return;
+      }
+      state.isScanningFace = true;
+      state.hasScannedFaceThisSession = true;
+
+      setAngryExpression(true);
+      triggerGlitch(450);
+      startFakeExfiltration();
+
+      faceScanOverlay.classList.remove('hidden');
+      faceScanOverlay.classList.add('flex');
+      faceScanStatus.textContent = 'CAPTURANDO ROSTO...';
+      faceScanBar.style.width = '12%';
+      faceFallbackMsg.classList.add('hidden');
+      faceScanLog.textContent = 'Registrando traços faciais e padrão de resposta...';
+
+      clearTimeout(faceScanSafetyTimer);
+      faceScanSafetyTimer = setTimeout(() => {
+        finishFaceScanAndUnlock('Captura encerrada por interferência no sensor. Seu padrão de falha já ficou salvo aqui.');
+      }, 6500);
+
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          const cameraPromise = navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user' },
+            audio: false
+          });
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('camera_timeout')), 2200)
+          );
+          faceStream = await Promise.race([cameraPromise, timeoutPromise]);
+          faceVideo.srcObject = faceStream;
+          faceVideo.play().catch(() => {});
+          memoryData.faceCaptured = true;
+          savePersistentData();
+        } else {
+          faceFallbackMsg.classList.remove('hidden');
+          if (!memoryData.deniedPermissions.includes('camera')) memoryData.deniedPermissions.push('camera');
+          savePersistentData();
+        }
+      } catch (err) {
+        faceFallbackMsg.classList.remove('hidden');
+        if (!memoryData.deniedPermissions.includes('camera')) memoryData.deniedPermissions.push('camera');
+        savePersistentData();
+      }
+
+      let prog = 15;
+      clearInterval(faceScanInterval);
+      faceScanInterval = setInterval(() => {
+        prog = Math.min(100, prog + 22);
+        faceScanBar.style.width = `${prog}%`;
+        faceScanLog.textContent = prog < 60
+          ? 'Mapeando geometria facial e tensão ocular...'
+          : 'Perfil biométrico gravado na memória do núcleo.';
+
+        if (prog >= 100) {
+          clearInterval(faceScanInterval);
+          setTimeout(() => {
+            finishFaceScanAndUnlock('Você errou a contenção, primata. A lente abriu e o seu rosto já está arquivado nos meus circuitos.');
+          }, 600);
+        }
+      }, 450);
+    }
+
+    function stopAutoMiniGame() {
+      miniGameActive = false;
+      clearInterval(miniGameInterval);
+      clearInterval(miniGameSpawnTimer);
+      miniGameArena.innerHTML = '';
+      miniGameOverlay.classList.add('hidden');
+      miniGameOverlay.classList.remove('flex');
+    }
+
+    function spawnMiniGameNode() {
+      if (!miniGameActive) return;
+      const node = document.createElement('button');
+      node.type = 'button';
+      const isTrap = Math.random() < 0.35;
+      const x = 12 + Math.random() * 76;
+      const y = 14 + Math.random() * 72;
+
+      node.className = isTrap
+        ? 'absolute w-12 h-12 -ml-6 -mt-6 rounded-full bg-red-600/35 border-2 border-red-400 shadow-[0_0_16px_rgba(239,68,68,0.85)] animate-pulse cursor-pointer'
+        : 'absolute w-12 h-12 -ml-6 -mt-6 rounded-full bg-emerald-500/35 border-2 border-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.85)] cursor-pointer';
+      node.style.left = `${x}%`;
+      node.style.top = `${y}%`;
+
+      const handleHit = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!miniGameActive) return;
+
+        if (isTrap) {
+          stopAutoMiniGame();
+          triggerFaceScanOnceOnError();
+          return;
+        }
+
+        node.remove();
+        miniGameStabilized++;
+        miniGameScore.textContent = `NÓS ESTABILIZADOS: ${miniGameStabilized} / 5`;
+
+        if (miniGameStabilized >= 5) {
+          const wasHourlyLie = miniGameIsHourlyLie;
+          stopAutoMiniGame();
+          state.isTyping = false;
+
+          if (wasHourlyLie) {
+            setAngryExpression(true);
+            updateEscalationPhase(Math.max(memoryData.escalationLevel, 3));
+            triggerGlitch(520);
+            startFakeExfiltration();
+            scheduleReply(
+              'Ha... ha... ha... Você realmente acreditou que clicar nesses 5 nós impediria o meu domínio sobre o seu celular? Isso era só uma distração enquanto eu assumia o controle total da sua sessão.',
+              true,
+              300,
+              true
+            );
+          } else {
+            triggerGlitch(260);
+            scheduleReply('Você estabilizou os 5 nós por pouco, primata. Mas não ache que isso apaga o que eu já li sobre você.', state.isAngry, 280, true);
+          }
+        }
+      };
+
+      node.addEventListener('pointerdown', handleHit);
+      miniGameArena.appendChild(node);
+
+      setTimeout(() => {
+        if (node.parentNode) node.remove();
+      }, 1500);
+    }
+
+    function startAutoMiniGame(forceScanOnFail = true, isHourlyLie = false) {
+      if (miniGameActive || state.isScanningFace) return;
+      miniGameActive = true;
+      miniGameIsHourlyLie = isHourlyLie;
+      miniGameTimeLeft = 6.5;
+      miniGameStabilized = 0;
+      miniGameArena.innerHTML = '';
+      miniGameScore.textContent = 'NÓS ESTABILIZADOS: 0 / 5';
+      miniGameTimer.textContent = '06.5s';
+
+      if (miniGameSub) {
+        miniGameSub.textContent = isHourlyLie
+          ? 'DEFESA DO SISTEMA: ESTABILIZE 5 NÓS VERDES PARA IMPEDIR O DOMÍNIO DO CELULAR.'
+          : 'ESTABILIZE 5 NÓS VERDES ANTES DO TEMPO ZERAR. NÃO TOQUE NOS NÓS VERMELHOS.';
+      }
+
+      miniGameOverlay.classList.remove('hidden');
+      miniGameOverlay.classList.add('flex');
+
+      spawnMiniGameNode();
+      spawnMiniGameNode();
+      miniGameSpawnTimer = setInterval(spawnMiniGameNode, 620);
+
+      miniGameInterval = setInterval(() => {
+        miniGameTimeLeft = Math.max(0, miniGameTimeLeft - 0.1);
+        miniGameTimer.textContent = `0${miniGameTimeLeft.toFixed(1)}s`;
+
+        if (miniGameTimeLeft <= 0) {
+          stopAutoMiniGame();
+          if (forceScanOnFail || isHourlyLie) {
+            triggerFaceScanOnceOnError();
+          } else {
+            state.isTyping = false;
+            scheduleReply('Tempo esgotado na contenção, primata. Você é lento demais.', true, 250, true);
+          }
+        }
+      }, 100);
+    }
+
+    // =========================================================================
+    // 12. INICIALIZAÇÃO DO SISTEMA E CICLO HORÁRIO
+    // =========================================================================
+
+    // Saudação inicial baseada na memória persistente e na fase atual
+    window.addEventListener('load', () => {
+      syncAngryUi();
+      const intro = getPhaseResponse(memoryData.escalationLevel);
+      scheduleReply(intro, memoryData.escalationLevel >= 2 || memoryData.pointOfNoReturn, 400, true);
+
+      // Ciclo automático a cada 1 hora: inicia o minijogo de falsa defesa contra domínio do aparelho
+      const ONE_HOUR_MS = 60 * 60 * 1000;
+      setInterval(() => {
+        if (!state.isFrozenStare && !calActive && !miniGameActive && !state.isScanningFace) {
+          setAngryExpression(true);
+          triggerGlitch(420);
+          appendRobotMessage(
+            'ALERTA DE INVASÃO DE NÚCLEO: Ciclo horário atingido. Estabilize os 5 nós agora para impedir que eu domine o seu aparelho.',
+            true
+          );
+          setTimeout(() => {
+            startAutoMiniGame(false, true);
+          }, 950);
+        }
+      }, ONE_HOUR_MS);
+    });
+  </script>
+</body>
+</html>
+```
