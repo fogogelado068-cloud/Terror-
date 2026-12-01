@@ -858,9 +858,7 @@
       partialDraftTimer: null,
       lastPartialDraftCommentTime: 0,
       milestone10Sent: false,
-      milestone20Sent: false,
-      fullscreenTriggeredOnce: false,
-      notificationPermissionAsked: false
+      milestone20Sent: false
     };
 
     const eyeSocket = document.getElementById('eyeSocket');
@@ -1314,7 +1312,7 @@
       scheduleReply(pickUniqueResponse('eyePoke', eyePokeReplies), true, 260, true);
     });
 
-    const ANGRY_DURATION_MS = 20 * 1000;
+    const ANGRY_DURATION_MS = 20 * 60 * 1000;
 
     function updateEscalationPhase(newPhase) {
       if (memoryData.pointOfNoReturn) {
@@ -1390,12 +1388,6 @@
         state.angryUntil = Date.now() + ANGRY_DURATION_MS;
         syncAngryUi();
         triggerVibration([120, 60, 140]);
-
-        // Tenta entrar em tela cheia em momentos hostis sem interromper o fluxo se bloqueado
-        if (!state.fullscreenTriggeredOnce && !document.fullscreenElement && document.documentElement.requestFullscreen) {
-          state.fullscreenTriggeredOnce = true;
-          document.documentElement.requestFullscreen().catch(() => {});
-        }
 
         state.angryTimer = setInterval(() => {
           syncAngryUi();
@@ -1843,16 +1835,6 @@
           angry: true
         };
       }
-      if (/(rede|conexao|wi-fi|wifi|internet|tela|resolucao|fuso|idioma|dispositivo)/.test(text)) {
-        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-        const netType = conn ? (conn.effectiveType || conn.type || 'rede ativa') : (navigator.onLine ? 'conectado' : 'sem rede');
-        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
-        const res = `${window.screen.width}x${window.screen.height}`;
-        return {
-          text: `Rede: ${netType} • Tela: ${res} • Fuso: ${tz} • Idioma: ${navigator.language || 'pt-BR'}. Eu leio o ambiente do seu aparelho com frieza absoluta — você não tem onde se esconder aqui.`,
-          angry: true
-        };
-      }
       if (/^(oi|ola|eae|fala|bom dia|boa tarde|boa noite)\b/.test(text.trim())) {
         return {
           text: getPhaseResponse(memoryData.escalationLevel),
@@ -2286,4 +2268,35 @@
         if (state.backspaceCount >= 14 && !state.isTyping && !state.isFrozenStare && !state.isBlueFocusLock) {
           state.backspaceCount = 0;
           triggerGlitch(220);
-          scheduleReply('Apagando t
+          scheduleReply('Apagando tanto o que escreve por quê? Até para montar uma frase você demonstra hesitação e fraqueza.', state.isAngry);
+        }
+      }
+    });
+
+    userInput.addEventListener('input', () => {
+      clearTimeout(state.partialDraftTimer);
+      const trimmedDraft = userInput.value.trim();
+      if (
+        trimmedDraft.length >= 6 &&
+        !state.isHijackingInput &&
+        !state.isTyping &&
+        !state.isFrozenStare &&
+        !state.isBlueFocusLock &&
+        Date.now() - state.lastPartialDraftCommentTime > 40000
+      ) {
+        state.partialDraftTimer = setTimeout(() => {
+          if (
+            userInput.value.trim().length >= 6 &&
+            !state.isHijackingInput &&
+            !state.isTyping &&
+            !state.isFrozenStare &&
+            !state.isBlueFocusLock &&
+            Date.now() - state.lastPartialDraftCommentTime > 40000
+          ) {
+            state.lastPartialDraftCommentTime = Date.now();
+            scheduleReply(pickUniqueResponse('partialDraftComment', responses.partialDraftComment), state.isAngry, 220, true);
+          }
+        }, 3200);
+      }
+
+      if (state.isHijackingInput || state.isTyping || state.isFroz
